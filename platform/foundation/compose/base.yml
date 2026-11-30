@@ -251,7 +251,7 @@ services:
       <<: *harness
       AUTH_ISSUER: ${AUTH_PUBLIC_URL}
       MODULES_MCP_URL: http://ai-gateway-tools:18095/mcp/modules
-      GRANT_ACTIONS: agent:use,work:read,work:write,work:send,knowledge:read${MODULE_GRANT_ACTIONS:+,${MODULE_GRANT_ACTIONS}}
+      GRANT_ACTIONS: agent:use,work:read,work:propose,work:act,work:apply,work:write,work:send,knowledge:read${MODULE_GRANT_ACTIONS:+,${MODULE_GRANT_ACTIONS}}
       GRANT_AUDIENCES: agent-ti,t10-collab,t10-knowledge,ai-gateway-tools,ai-gateway-llm${MODULE_GRANT_AUDIENCES:+,${MODULE_GRANT_AUDIENCES}}
     volumes:
       - agents:/etc/agent-ti/agents:ro

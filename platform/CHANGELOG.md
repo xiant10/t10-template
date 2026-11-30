@@ -4,6 +4,40 @@ What each release of the template changes, newest first, and what a project must
 
 Releases are git tags on the template; how to make one, and how a project takes it, is [`docs/template-updates.md`](docs/template-updates.md). A change that needs nothing from a project bumps the last number; one that asks a project to do something bumps the middle one and says what under **In a project**.
 
+## v0.14.0 (Nov 29, 2026)
+
+- **`T10_MODKIT` is `v0.6.1`**, with the foundation's ontology work since `v0.3.1`:
+  - **More generated tools:**
+    - `<id>_links` pages one link;
+    - `<id>_activity` answers the person's open drafts and what agents did for them;
+    - `<id>_withdraw` undoes what an agent applied, or drops a draft.
+  - **Richer answers:**
+    - `<id>_get` carries each link's `total` and first objects;
+    - every answer carries `titles` for its references;
+    - `<id>_search` takes free text `q` (a type's `TextSearch`) and answers a `total`;
+    - `<id>_describe` answers `tool_prefix`;
+    - properties may carry a `description`, and tenant properties a `variant` (`VariantBy`).
+    - An agent's search lists only the actions allowed now.
+  - **Act without asking:** an agent whose grant holds `<id>:apply` applies a `propose` action with `<id>_act`, with no draft, while the person has turned the module on under Workbench's Settings. auth-server drops `<id>:apply` from the chain otherwise. `<id>_act` is listed whenever an action isn't `never`, and `_describe` marks `agent_applies`. The manifest lists `auto_apply`, and the module answers `GET /v1/done` (Workbench's Done for you) and `GET /v1/undo`, which name the agent. The undo store gains `ontology_done`, a migration the module runs at start.
+  - **Fixes:**
+    - tool results are the `<module_record>` text alone, with no `structuredContent`, which Claude Code showed in its place;
+    - `module.Fake` accepts `Bearer agent-read` and `Bearer agent-apply`.
+- **The runtimes hold collab's ontology grants.** Ti, agent-pi, t10-automations and t10-livekit-agent request `work:propose`, `work:act` and `work:apply`, as the foundation's `clients.yaml` does, so their `work_*` ontology tools work. Ti and automations keep `work:write` and `work:send`; agent-pi and livekit drop `work:write`, as in the foundation. The same goes for `GRANT_ACTIONS` in Ti's and agent-pi's Compose service.
+- **`make check`** knows the new tools:
+  - `<id>:read` for `_links` and `_activity`;
+  - `<id>:propose` for `_withdraw`;
+  - `<id>:act` for `_act` when an action is `undoable` or the agent block holds `<id>:apply`.
+
+  `make contract` skips calling `<id>_act` when the catalog has no `<id>:act`.
+- **`make contract`'s ontology suite is the workspace's at `3a58b3d`**, with checks for links, `total`, lean actions, withdraw, and, given `tokens.agent_apply`, auto-apply and `/v1/done`. The scaffold's `ontology.conformance.json` names `agent-apply`.
+- **Server pins** (`platform/foundation/config/server/versions.env`) are Nov 29's `latest`, which has the above, Claude through ai-gateway-llm's `/v1/messages`, and collab's ontology.
+
+**In a project:**
+- In each Go module's folder, run `go get github.com/xiant10/t10-modkit@v0.6.1 && go mod tidy`; `make check` warns while it's behind. Then run `make test`. A module with `TestOntologyIsPinned` may need `UPDATE_ONTOLOGY=1` if it adopts descriptions or variants.
+- Add `"agent_apply": "agent-apply"` to `tokens` in a module's `src/ontology.conformance.json` for the new `make contract` checks.
+- A module that wants assistants to apply its `propose` actions without asking adds `<id>:apply` and `<id>:act` to its catalog's `agent` block. Without them its actions stay drafts, and Workbench's switch for it changes nothing.
+- A server override of a foundation image in `site/config/server/versions.env` keeps its old pin; remove it to take these.
+
 ## v0.13.1 (Nov 27, 2026)
 
 - **`T10_MODKIT` is `v0.3.1`**: running a module alone, `Bearer person@<user>[:<perms>]` is another person in the same tenant. A module whose records are each person's own, such as a sales rep's book, names it as the suite's out-of-scope token, since `person:` is the same person without permissions.

@@ -24,7 +24,7 @@ services:
     environment:
       <<: *harness
       MODULES_MCP_URL: http://ai-gateway-tools:18095/mcp/modules
-      GRANT_ACTIONS: agent:use,work:read,work:write,knowledge:read${MODULE_GRANT_ACTIONS:+,${MODULE_GRANT_ACTIONS}}
+      GRANT_ACTIONS: agent:use,work:read,work:propose,work:act,work:apply,knowledge:read${MODULE_GRANT_ACTIONS:+,${MODULE_GRANT_ACTIONS}}
       GRANT_AUDIENCES: agent-pi,t10-collab,t10-knowledge,ai-gateway-tools,ai-gateway-llm${MODULE_GRANT_AUDIENCES:+,${MODULE_GRANT_AUDIENCES}}
     volumes:
       - agent-pi-data:/data
