@@ -11,8 +11,9 @@
    grant, and every runtime clients.yaml gives its tools to. render.py puts them there; this
    catches a pack it can't. A module whose pack has an ontology (module/ontology.json, its
    published core descriptor) has generated tools, and each one's grant action is in that
-   block: <id>:read for <id>_describe, _search and _get, <id>:propose for <id>_propose, and
-   <id>:act for <id>_act, which it has when an action is at tier undoable.
+   block: <id>:read for <id>_describe, _search, _get, _links and _activity, <id>:propose for
+   <id>_propose and _withdraw, and <id>:act for <id>_act when an action is at tier undoable or
+   the block holds <id>:apply.
 5. On a server (dev, prod, and any built on them), no setting or image pin is left TODO: a
    module built from modules/<id>/src/ needs `make release` first. Every image runs by digest
    there, never a tag such as `latest` that can move under it.
@@ -115,8 +116,11 @@ for part, where in written:
     if not part.is_relative_to(lib.FOUNDATION):
         print(f"warn {where} writes a secret into Compose: give it an `env` in that part's secrets.json instead (docs/guide.md#secrets)")
 
-def generated_tools(pack, mid):
-    """(tool, grant action) for each tool the module's ontology generates, from its pinned core."""
+def generated_tools(pack, mid, granted):
+    """(tool, grant action) for each tool the module's ontology generates, from its pinned core,
+    that an agent can use with this grant. t10-modkit lists _act whenever an action isn't `never`,
+    but without <id>:apply it applies only undoable ones, so it needs <id>:act when an action is
+    undoable, or when the block holds <id>:apply (the person may let their assistant act)."""
     core = pack / "ontology.json"
     if not core.exists():
         return []
@@ -125,8 +129,9 @@ def generated_tools(pack, mid):
     except ValueError:
         check(f"{mid}: its module/ontology.json is JSON", False)
         return []
-    tools = [(f"{mid}_{t}", f"{mid}:read") for t in ("describe", "search", "get")] + [(f"{mid}_propose", f"{mid}:propose")]
-    if any(a.get("agent") == "undoable" for a in actions.values()):
+    tools = [(f"{mid}_{t}", f"{mid}:read") for t in ("describe", "search", "get", "links", "activity")]
+    tools += [(f"{mid}_{t}", f"{mid}:propose") for t in ("propose", "withdraw")]
+    if any(a.get("agent") == "undoable" for a in actions.values()) or f"{mid}:apply" in granted:
         tools.append((f"{mid}_act", f"{mid}:act"))
     return tools
 
@@ -141,7 +146,7 @@ for folder, pack, m in lib.modules():
     if not wiring.has(m, "tools"):
         continue
     actions, audience = lib.grant(pack, m)
-    for tool, action in generated_tools(pack, m["MODULE_ID"]):
+    for tool, action in generated_tools(pack, m["MODULE_ID"], actions):
         check(f"{folder.name}: its generated tool {tool} needs {action}, in its catalog's agent block", action in actions,
               f"add {action} to the agent block of {folder.name}'s permissions catalog")
     auds = set(lib.audiences(pack, m))

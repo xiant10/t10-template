@@ -29,5 +29,5 @@ make reload MODULE=__id__      # after a change: rebuild and restart it, and wha
 make smoke                     # the whole stack end to end, including this module's hooks
 ```
 
-A new tool's action goes in one place, including the generated tools' `__id__:read`, `__id__:propose` and, with an `undoable` action, `__id__:act`: the `agent` block of `module/permissions/__id__.yaml`:
+A new tool's action goes in one place, including the generated tools' `__id__:read`, `__id__:propose` and, with an `undoable` action or `__id__:apply`, `__id__:act`: the `agent` block of `module/permissions/__id__.yaml`:
 the project gives it to the agent, its runtimes and the harnesses.

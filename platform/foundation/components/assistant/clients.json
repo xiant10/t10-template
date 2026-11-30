@@ -7,7 +7,9 @@
       "actions": [
         "agent:use",
         "work:read",
-        "work:write",
+        "work:propose",
+        "work:act",
+        "work:apply",
         "knowledge:read"
       ],
       "audiences": [

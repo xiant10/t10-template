@@ -507,7 +507,7 @@ class StandardWiring(TestCase):
         self.p.secrets()
         r = self.p.run(*PY, "platform/scripts/check.py", check=False, SCRIPTED="1")
         self.assertIn("ok   crm: its generated tool crm_propose needs crm:propose", r.stdout)
-        self.assertNotIn("crm_act", r.stdout)
+        self.assertNotIn("crm_act needs", r.stdout)
         core = json.loads(self.p.read("modules/crm/src/module/ontology.json"))
         core["action_types"]["note.edit"]["agent"] = "undoable"
         self.p.write("modules/crm/src/module/ontology.json", json.dumps(core))
@@ -518,6 +518,22 @@ class StandardWiring(TestCase):
         self.p.write("modules/crm/src/module/permissions/crm.yaml", catalog.replace('"crm:propose"]', '"crm:propose", "crm:act"]'))
         r = self.p.run(*PY, "platform/scripts/check.py", check=False, SCRIPTED="1")
         self.assertIn("ok   crm: its generated tool crm_act needs crm:act", r.stdout)
+
+    @unittest.skipUnless(DOCKER, "needs docker")
+    def test_check_needs_act_for_apply(self):
+        """A module whose agent block holds crm:apply, so a person may let their assistant apply
+        its propose actions, needs crm:act for crm_act even with no undoable action; the tools
+        t10-modkit v0.6 adds need crm:read and crm:propose."""
+        self.p.secrets()
+        r = self.p.run(*PY, "platform/scripts/check.py", check=False, SCRIPTED="1")
+        self.assertIn("ok   crm: its generated tool crm_links needs crm:read", r.stdout)
+        self.assertIn("ok   crm: its generated tool crm_activity needs crm:read", r.stdout)
+        self.assertIn("ok   crm: its generated tool crm_withdraw needs crm:propose", r.stdout)
+        catalog = self.p.read("modules/crm/src/module/permissions/crm.yaml")
+        self.p.write("modules/crm/src/module/permissions/crm.yaml", catalog.replace('"crm:propose"]', '"crm:propose", "crm:apply"]'))
+        r = self.p.run(*PY, "platform/scripts/check.py", check=False, SCRIPTED="1")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("FAIL crm: its generated tool crm_act needs crm:act, in its catalog's agent block", r.stdout)
 
 
 @unittest.skipUnless(DOCKER, "needs docker, for docker compose config")

@@ -62,6 +62,9 @@
       "actions": [
         "agent:use",
         "work:read",
+        "work:propose",
+        "work:act",
+        "work:apply",
         "work:write",
         "work:send",
         "knowledge:read",
@@ -85,7 +88,9 @@
       "actions": [
         "agent:use",
         "work:read",
-        "work:write",
+        "work:propose",
+        "work:act",
+        "work:apply",
         "knowledge:read",
         "crm:read",
         "crm:propose"
@@ -107,6 +112,9 @@
       "actions": [
         "agent:use",
         "work:read",
+        "work:propose",
+        "work:act",
+        "work:apply",
         "work:write",
         "work:send",
         "knowledge:read",
@@ -131,7 +139,9 @@
       "actions": [
         "agent:use",
         "work:read",
-        "work:write",
+        "work:propose",
+        "work:act",
+        "work:apply",
         "knowledge:read",
         "crm:read",
         "crm:propose"

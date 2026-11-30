@@ -38,6 +38,9 @@
       "actions": [
         "agent:use",
         "work:read",
+        "work:propose",
+        "work:act",
+        "work:apply",
         "work:write",
         "work:send",
         "knowledge:read"

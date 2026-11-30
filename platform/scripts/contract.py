@@ -116,7 +116,7 @@ def rpc(url, method, params=None, token=None, headers=None):
     return http(f"{url}/mcp", token, {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}, headers)
 
 
-def service(mid, url, tools=True):
+def service(mid, url, tools=True, granted=()):
     code, body = http(f"{url}/readyz")
     check(f"it's ready at {url}", code == 200, f"{code} {body}" if code else f"{body}: make alone MODULE={mid}")
     if code != 200:
@@ -142,6 +142,11 @@ def service(mid, url, tools=True):
         name = t.get("name", "")
         check(f"{name}: named for the module and has an object schema",
               name.startswith((f"{mid}_", f"{mid.replace('-', '_')}_")) and t.get("inputSchema", {}).get("type") == "object", json.dumps(t)[:200])
+        # t10-modkit lists <id>_act whenever an action isn't never; a module whose agents only
+        # draft leaves <id>:act out of its catalog, and make check says when it needs it.
+        if name == f"{mid}_act" and f"{mid}:act" not in granted:
+            print(f"skip {name}: the catalog's agent block has no {mid}:act, so its agents draft and never act")
+            continue
         code, body = rpc(url, "tools/call", {"name": name, "arguments": {}}, "agent")
         result = body.get("result") if isinstance(body, dict) else None
         text = json.dumps(result)[:300]
@@ -200,7 +205,7 @@ def main(argv):
     pack(mid, folder, src, m)
     url = argv[1] if len(argv) == 2 else alone.url(mid)
     print(f"\n== {mid}: its service, {url}")
-    service(mid, url.rstrip("/"), wiring.has(m, "tools"))
+    service(mid, url.rstrip("/"), wiring.has(m, "tools"), lib.grant(src / "module", m)[0])
     print(f"\n== {mid}: its ontology")
     ontology(mid, src, url.rstrip("/"))
     lib.finish(f": {mid} keeps the module contract on its own; next, make up && make smoke")
