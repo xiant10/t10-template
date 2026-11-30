@@ -4,6 +4,13 @@ What each release of the template changes, newest first, and what a project must
 
 Releases are git tags on the template; how to make one, and how a project takes it, is [`docs/template-updates.md`](docs/template-updates.md). A change that needs nothing from a project bumps the last number; one that asks a project to do something bumps the middle one and says what under **In a project**.
 
+## v0.14.3 (Nov 30, 2026)
+
+- **`make lint` passes again.** Two lines from v0.14.1, `make check`'s fresh-checkout warning and `make new-module`'s next steps, were longer than ruff's 170 characters. What they print is unchanged.
+- **Running `make test-template` on macOS with Docker Desktop:** the tests make their projects under `TMPDIR`, which is in `/private/var/folders`, a folder Docker Desktop doesn't share by default. sops then runs in a container that sees an empty folder, and the secrets tests fail with `could not read config file: open site/secrets/.sops.yaml`. Run it as `TMPDIR=~/<a folder> make test-template`, or share `/private/var/folders` in Docker Desktop.
+
+**In a project:** nothing.
+
 ## v0.14.2 (Nov 30, 2026)
 
 From a project's first module with undoable actions:

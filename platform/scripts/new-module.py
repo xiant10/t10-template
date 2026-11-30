@@ -180,7 +180,8 @@ def main(argv):
         print(f"""made modules/{mid}/, its deployment and code in modules/{mid}/src/ ({service}, port {port}). Next:
   1. make test MODULE={mid} && make up && make smoke: it runs as it is.
   2. Make it yours: its records and actions in modules/{mid}/src/ontology.go, its tools in tools.go, its permissions in src/module/ (platform/docs/module.md).
-     Replacing the example notes touches ontology.go, main.go, server_test.go, ontology.conformance.json and, after make update-ontology MODULE={mid}, module/ontology.json (platform/docs/module.md#replacing-the-example).
+     Replacing the example notes touches ontology.go, main.go, server_test.go, ontology.conformance.json and, \
+after make update-ontology MODULE={mid}, module/ontology.json (platform/docs/module.md#replacing-the-example).
   3. After each change: make fmt MODULE={mid}, make test MODULE={mid}, make reload MODULE={mid}; before a server, make release MODULE={mid}.""")
     else:
         print(f"""made modules/{mid}/ ({service}, port {port}). Next:
