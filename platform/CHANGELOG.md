@@ -46,7 +46,7 @@ What a first project made from the template ran into:
 - **Server pins** (`platform/foundation/config/server/versions.env`) are Nov 29's `latest`, which has the above, Claude through ai-gateway-llm's `/v1/messages`, and collab's ontology.
 
 **In a project:**
-- In each Go module's folder, run `go get github.com/xiant10/t10-modkit@v0.6.1 && go mod tidy`; `make check` warns while it's behind. Then run `make test`. A module with `TestOntologyIsPinned` may need `UPDATE_ONTOLOGY=1` if it adopts descriptions or variants.
+- In each Go module's folder, run `go get github.com/xiant10/t10-modkit@v0.6.1 && go mod tidy`; `make check` warns while it's behind. Then run `make test`. A module with `TestOntologyIsPinned` may need `make update-ontology` if it adopts descriptions or variants.
 - Add `"agent_apply": "agent-apply"` to `tokens` in a module's `src/ontology.conformance.json` for the new `make contract` checks.
 - A module that wants assistants to apply its `propose` actions without asking adds `<id>:apply` and `<id>:act` to its catalog's `agent` block. Without them its actions stay drafts, and Workbench's switch for it changes nothing.
 - A server override of a foundation image in `site/config/server/versions.env` keeps its old pin; remove it to take these.
