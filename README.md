@@ -99,10 +99,10 @@ The whole walk-through, from cloning to a first deploy, is [`platform/docs/new-p
 
 ## Run it
 
-You need Docker with Compose 2.24 or later, and Python 3. With no module, it runs the foundation alone.
+You need Docker with Compose 2.24 or later and the buildx plugin, and Python 3. With no module, it runs the foundation alone.
 
 ```sh
-make doctor                         # Docker, Compose, Python, free ports
+make doctor                         # Docker, Compose, buildx, Python, free ports
 make up                             # latest foundation images; local secrets are made in site/secrets/local.env
 make seed-demo                      # sample accounts
 make smoke                          # end-to-end checks

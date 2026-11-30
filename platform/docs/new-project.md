@@ -6,7 +6,7 @@ A project is this template plus four things of its own: `modules/` (each module'
 
 ## 1. Before you start
 
-- Docker with Compose 2.24 or later, Python 3 and git. Nothing else: modules build and test inside Docker.
+- Docker with Compose 2.24 or later and the buildx plugin (modules build with BuildKit; `make doctor` checks it), Python 3 and git. Nothing else: modules build and test inside Docker.
 - Read access to `xiant10/t10-template` (it's private), and to any module's repo or image the project uses from elsewhere.
 - For a server later: an SSH login to the host, which needs Docker, rsync and `docker login ghcr.io`.
 
@@ -44,7 +44,7 @@ Commit these as the project's first commit.
 Before adding any module, check that the foundation runs on your machine:
 
 ```sh
-make doctor                 # Docker, Compose, Python, free ports
+make doctor                 # Docker, Compose, buildx, Python, free ports
 make up                     # with no LLM_API_KEY yet, a scripted model
 make seed-demo              # sample tenant and users
 make check

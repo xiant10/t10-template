@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """`make doctor`: whether this machine can run the project, before the first `make up`.
 
-Docker running, Compose 2.24 or later, Python 3.9 or later, the `template` git remote that
+Docker running, Compose 2.24 or later, buildx (a module's Dockerfile needs BuildKit), Python 3.9 or later, the `template` git remote that
 `make template-update` merges from, and, while the stack isn't running, that each local port is
 free. With TARGET=k8s (ENV=k8s-local), also kubectl and its KUBE_CONTEXT answering.
 """
@@ -32,6 +32,11 @@ check("Docker is running", r.returncode == 0, (r.stderr or r.stdout).strip()[-30
 r = run("docker", "compose", "version", "--short")
 version = tuple(int(n) for n in re.findall(r"\d+", r.stdout)[:2]) if r.returncode == 0 else ()
 check("Docker Compose 2.24 or later", version >= (2, 24), r.stdout.strip() or r.stderr.strip())
+r = run("docker", "buildx", "version")
+check("Docker buildx is installed", r.returncode == 0,
+      "modules build with BuildKit, which needs it: on macOS `brew install docker-buildx` and add "
+      "\"cliPluginsExtraDirs\": [\"/opt/homebrew/lib/docker/cli-plugins\"] to ~/.docker/config.json "
+      "(or link it into ~/.docker/cli-plugins/); elsewhere https://docs.docker.com/go/buildx/")
 r = run("git", "remote", "get-url", "template")
 origin = run("git", "remote", "get-url", "origin").stdout.strip()
 if r.returncode != 0 and not re.search(r"/t10-template(\.git)?$", origin):  # the template itself has none

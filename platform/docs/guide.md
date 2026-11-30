@@ -113,12 +113,14 @@ An environment is a name the commands take as `ENV=`. The template ships three:
 
 | Command | Does |
 | --- | --- |
-| `make doctor` | Whether this machine can run the project: Docker, Compose 2.24+, Python, free ports, and for `k8s-local`, kubectl reaching its cluster |
+| `make doctor` | Whether this machine can run the project: Docker, Compose 2.24+, buildx, Python, free ports, and for `k8s-local`, kubectl reaching its cluster |
 | `make up` / `down` / `down-all` | Start (building each module from `modules/<id>/src/`), stop, or stop and delete data |
 | `make seed-demo` | The foundation's sample accounts, then each part's `hooks/seed-demo` (local only) |
 | `make smoke` | Checks the running stack: every service, sign-in, each module's contract and app, every agent route and a turn with each module agent, then each part's `hooks/smoke` |
 | `make check` | Checks that need no running stack: packs match their images, secrets are complete, grants reached every place, Compose renders, the bundle mounts nothing from outside itself, and on a server, no `TODO` is left and each module from `modules/<id>/src/` is released as committed |
 | `make test` | Each module's own tests from `modules/<id>/src/`, in Docker beside a throwaway Postgres, `TEST_DATABASE_URL` (`MODULE=<id>` for one) |
+| `make fmt` | gofmt on each module built from `modules/<id>/src/`, in Docker: `make test` fails on unformatted code (`MODULE=<id>` for one) |
+| `make update-ontology` | Writes `src/module/ontology.json` from each module's code, in Docker, after a change to its object or action types (`MODULE=<id>` for one) |
 | `make contract MODULE=<id>` | One module alone, with its own Postgres and no foundation: its pack and the contract its service must keep ([`integration.md`](integration.md)); `make alone` keeps it running |
 | `make reload MODULE=<id>` | After changing a module in `modules/<id>/src/`: rebuild and restart it, and what reads its pack if that changed |
 | `make verify` | Every gate from empty volumes: `test`, each module's `contract`, then `down-all`, `up`, `seed-demo`, `check`, `smoke`. Run it before calling a change done |

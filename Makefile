@@ -21,7 +21,7 @@ PY := python3 -I -B
 RUFF := ghcr.io/astral-sh/ruff:0.8.4
 SHELLCHECK := koalaman/shellcheck:v0.10.0
 
-.PHONY: help doctor clone status secrets-init render up down down-all ps logs deploy seed-demo smoke check test reload verify release config-show routes-publish new-module template-update sync-module pin rotate secrets-key secrets-set secrets-edit lint test-template alone alone-down contract backup backup-pull restore
+.PHONY: help doctor clone status secrets-init render up down down-all ps logs deploy seed-demo smoke check test fmt update-ontology reload verify release config-show routes-publish new-module template-update sync-module pin rotate secrets-key secrets-set secrets-edit lint test-template alone alone-down contract backup backup-pull restore
 
 help: ## List the commands
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -87,6 +87,12 @@ alone: ## Run one module by itself, with its own Postgres and no foundation: MOD
 
 alone-down:
 	@$(PY) platform/scripts/alone.py "$(MODULE)" down
+
+fmt: ## gofmt each module built from modules/<id>/src/, in Docker, which `make test` demands: MODULE=<id> for one
+	@platform/scripts/modtool.sh fmt
+
+update-ontology: ## Write modules/<id>/src/module/ontology.json from the module's code (UPDATE_ONTOLOGY=1, in Docker): MODULE=<id> for one
+	@platform/scripts/modtool.sh ontology
 
 contract: ## Check one module keeps the module contract on its own: its pack, then its service run alone (MODULE=<id>)
 	@QUIET=1 $(PY) platform/scripts/alone.py "$(MODULE)" up >/dev/null

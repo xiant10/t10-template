@@ -4,6 +4,19 @@ What each release of the template changes, newest first, and what a project must
 
 Releases are git tags on the template; how to make one, and how a project takes it, is [`docs/template-updates.md`](docs/template-updates.md). A change that needs nothing from a project bumps the last number; one that asks a project to do something bumps the middle one and says what under **In a project**.
 
+## v0.14.1 (Nov 30, 2026)
+
+What a first project made from the template ran into:
+
+- **`make doctor` checks buildx.** A module's Dockerfile uses `RUN --mount`, which needs BuildKit and so the buildx plugin; without it `make test` failed at the first build with a message about BuildKit. Doctor now fails with how to install it.
+- **`make fmt`** runs gofmt on each module in Docker, which `make test`'s first step demands.
+- **`make update-ontology`** writes `src/module/ontology.json` from a module's code, in Docker: `UPDATE_ONTOLOGY=1 go test` never reached the container `make test` runs in.
+- **`make check` on a fresh checkout** warns, instead of failing, that local's secrets don't exist yet: `make up` makes them.
+- **`module.md`** has "Replacing the example": the five files that name the scaffold's notes, and what the conformance fixtures must satisfy (`person` is an administrator, `search.expect` is a total, `$first:` follows the default sort).
+- **`make new-module`** names those files and the new commands in its next steps.
+
+**In a project:** nothing. Install buildx if `make doctor` says so.
+
 ## v0.14.0 (Nov 29, 2026)
 
 - **`T10_MODKIT` is `v0.6.1`**, with the foundation's ontology work since `v0.3.1`:
