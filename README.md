@@ -13,7 +13,7 @@ This template is how a project gets there without forking or patching the founda
 - **Modules agents can use.** Each module's tools are reached through `ai-gateway-tools`, with the permissions its catalog grants its agent, so the foundation's agents and the module's own agent act on the business data safely and on behalf of a signed-in person.
 - **Proven in steps.** A module is tested alone, with a stand-in for auth-server, before it meets the foundation, then with the whole stack, then on a server ([`platform/docs/integration.md`](platform/docs/integration.md)). `make verify` runs the first three gates and CI runs it on every push.
 - **Local to server, one description.** The same files run the whole stack on a laptop with `make up`, and on a server with `make deploy ENV=<env>` (Docker Compose over SSH), with encrypted secrets, backups, log rotation and memory limits. `make up ENV=k8s-local` runs the same stack on this machine's Kubernetes, made from the same files; a server cluster is planned ([`platform/docs/plan.md`](platform/docs/plan.md)).
-- **A template that keeps giving.** A project owns `README.md`, `modules/`, `site/` and its CI, `.github/workflows/ci.yml`. Everything else lives in `platform/` (and the root `Makefile`), so `make template-update` brings in its fixes and features without touching the project's work.
+- **A template that keeps giving.** A project owns `README.md`, `modules/`, `site/`, its specs in `openspec/` and its CI, `.github/workflows/ci.yml`. Everything else lives in `platform/` (and the root `Makefile`), so `make template-update` brings in its fixes and features without touching the project's work.
 
 ```
  t10 foundation (published images)        this template (platform/)      your project
@@ -26,7 +26,7 @@ Who it's for: developers building a project's modules, and the coding agents wor
 
 ## Project structure
 
-A project is split between `platform/` (which the **template** owns and `make template-update` updates), the paths the **project** owns (`lib.OWNED`: `README.md`, `modules/`, `site/` and `.github/workflows/ci.yml`), and the rendered runtime bundle in `generated/` (never committed):
+A project is split between `platform/` (which the **template** owns and `make template-update` updates), the paths the **project** owns (`lib.OWNED`: `README.md`, `modules/`, `site/`, `openspec/` and `.github/workflows/ci.yml`), and the rendered runtime bundle in `generated/` (never committed):
 
 ```text
 <project>/
@@ -63,6 +63,8 @@ A project is split between `platform/` (which the **template** owns and `make te
 │   ├── config/                      settings.env (PROJECT_NAME, FOUNDATION), <env>/settings.env, overrides
 │   ├── secrets/                     local.env (untracked) and SOPS+age <env>.enc.env (committed)
 │   └── …                            optional versions.env, clients.json, permissions/, hooks/, project.mk
+├── openspec/                        the project's specs and planned changes (OpenSpec)          project
+├── .claude/skills/, .agents/skills/ the OpenSpec skills for coding agents                      template
 └── generated/<env>/                 the self-contained bundle that Compose and k8s run         untracked
 ```
 
@@ -80,6 +82,7 @@ A project is split between `platform/` (which the **template** owns and `make te
 | [`platform/docs/integration.md`](platform/docs/integration.md) | The gates a module passes to join a project, alone first, then with the foundation |
 | [`platform/docs/guide.md`](platform/docs/guide.md) | The reference: who owns what, the layout, commands, settings, secrets, the bundle |
 | [`platform/docs/template-updates.md`](platform/docs/template-updates.md) | Keeping a project's own changes while taking the template's updates, and releasing them |
+| [`platform/docs/openspec.md`](platform/docs/openspec.md) | Planning a change as specs with OpenSpec before writing code |
 | [`platform/CHANGELOG.md`](platform/CHANGELOG.md) | The template's releases, and what a project does for each |
 | [`platform/docs/design.md`](platform/docs/design.md), [`platform/docs/plan.md`](platform/docs/plan.md), [`platform/docs/upstream.md`](platform/docs/upstream.md) | Why it's built this way, what's left to build, and what the foundation should take back |
 
@@ -123,6 +126,26 @@ Sign in as `admin@acme.example`, with `AUTH_ADMIN_PASSWORD` from `site/secrets/l
 The ports are 38xxx and 37xxx, so this runs beside t10-quickstart. Override them in `site/config/local/settings.env`.
 
 On a server, it's `make release`, `make check ENV=<env>`, `make deploy ENV=<env>` and `make smoke ENV=<env>`; [Running a server](platform/docs/guide.md#running-a-server) covers the host, secrets, backups and day-to-day commands.
+
+## Plan a change with OpenSpec
+
+A change to a module or the site starts as a spec in `openspec/`, reviewed before any code, so you and your coding agent agree on what it should do. Install the CLI once (Node 20.19 or later):
+
+```sh
+npm install -g @fission-ai/openspec@2.2.0
+openspec --version                  # 2.2.0
+```
+
+Add what an agent can't learn from the code (the business, who uses each module, constraints) to `context:` in `openspec/config.yaml`. Then, in Claude Code:
+
+```text
+/openspec-propose add contacts to the crm module    # writes openspec/changes/<name>/: proposal, specs, design, tasks
+                                                    # read and edit them; nothing is built yet
+/openspec-apply-change                              # works through tasks.md, each proved by a make target
+/openspec-archive-change                            # after make verify passes: specs/ updated, change archived
+```
+
+`/openspec-explore` thinks an idea through first, and `/openspec` answers where things stand or what to do next. Commit the change folder with its code. The whole workflow is [`platform/docs/openspec.md`](platform/docs/openspec.md).
 
 ## License
 

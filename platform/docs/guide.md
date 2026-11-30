@@ -4,7 +4,7 @@ The reference for a project made from this template: who owns what, where everyt
 
 ## Who owns what
 
-One rule: **the root and `platform/` belong to the template; `README.md`, `modules/`, `site/` and `.github/workflows/ci.yml` belong to the project; `generated/` is never committed.**
+One rule: **the root and `platform/` belong to the template; `README.md`, `modules/`, `site/`, `openspec/` and `.github/workflows/ci.yml` belong to the project; `generated/` is never committed.**
 
 A project changes only its own paths (`lib.OWNED` in `platform/scripts/lib.py`, which `make template-update` and `make check` both read). Everything else comes from the template and is changed there, so every project gets the change and `make template-update` merges cleanly. A project that needs a different value overrides it from `site/`; it never edits a template file. What it adds goes in `site/` too: clients, catalogs, agent routes and list entries ([What a part adds](#what-a-part-adds)), steps around its commands ([Hooks](#hooks)), and commands of its own ([below](#a-projects-own-commands)). `make check` warns about any template file a project edited.
 
@@ -61,6 +61,11 @@ What a module shares with every other module (how it plugs into the foundation, 
 │   ├── hooks/                   optional: steps around its commands (#hooks)
 │   ├── project.mk               optional: its own make targets
 │   └── docs/                    the project's own plan and open questions
+├── openspec/                    the project's specs and planned changes ([openspec.md](openspec.md))  project
+│   ├── config.yaml              the context every proposal gets
+│   ├── specs/                   how the project behaves today
+│   └── changes/                 one folder per planned change; archive/ once built
+├── .claude/skills/              the OpenSpec skills for Claude Code, links into .agents/skills/  template
 └── generated/<env>/             the bundle that runs, rewritten on every command                not committed
 ```
 
@@ -297,7 +302,7 @@ A module gets its own port for it, `PORT` + 18000, in `modules/<id>/config/k8s-l
 ## Keeping up with the template
 
 ```sh
-make template-update      # the latest release; README.md, modules/, site/ and ci.yml stay as they are
+make template-update      # the latest release; README.md, modules/, site/, openspec/ and ci.yml stay as they are
 make verify
 ```
 

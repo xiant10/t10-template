@@ -1,0 +1,41 @@
+schema: spec-driven
+
+# The project's own: `make template-update` never changes this folder after a project has it.
+context: |
+  This is a project made from t10-template. It owns README.md, modules/, site/, openspec/ and
+  .github/workflows/ci.yml; everything else comes from the template and is never edited here
+  (lib.OWNED in platform/scripts/lib.py). A change touches only those paths: a setting the
+  template sets differently is overridden from site/, and a fix to the template goes to the template.
+  Specs describe the project's modules and site, not the t10 foundation or the template.
+  Every task names the make target that proves it (`make test`, `make check`, `make verify`).
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

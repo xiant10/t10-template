@@ -228,7 +228,7 @@ class Parts(TestCase):
         self.assertIn("T10_COLLAB=ghcr.io/xiant10/t10-collab:latest", r.stdout)
 
     def test_owned(self):
-        self.assertEqual(self.p.script("lib.py", "owned").stdout.split(), ["README.md", "modules", "site", ".github/workflows/ci.yml"])
+        self.assertEqual(self.p.script("lib.py", "owned").stdout.split(), ["README.md", "modules", "site", "openspec", ".github/workflows/ci.yml"])
 
     def test_project_makefile(self):
         self.p.write("site/project.mk", "hello: ## Say hello\n\t@echo hello from the project\n")

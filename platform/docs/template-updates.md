@@ -18,6 +18,7 @@ The two never step on each other because each owns its own paths (`lib.OWNED` in
 | `README.md` | `platform/`: the foundation, scripts, kit, docs, tests and `CHANGELOG.md` |
 | `modules/<id>/`: each module's deployment, and its code in `src/` | `Makefile`, `LICENSE`, `.gitignore` |
 | `site/`: name, components, ports, addresses, secrets, overrides | `.github/workflows/t10-template.yml`: the checks |
+| `openspec/`: the project's specs and changes ([`openspec.md`](openspec.md)) | `.claude/skills/`, `.agents/skills/`: the OpenSpec skills |
 | `.github/workflows/ci.yml`: the project's CI, which calls the template's checks | Everything else at the root |
 
 A project's own ignore rules go in `site/.gitignore` or `modules/<id>/.gitignore`, which git reads as it does the root's, so the root `.gitignore` stays the template's.
@@ -64,7 +65,7 @@ git push                  # to origin
 
 1. fetches the template, keeping its tags apart from the project's (under `refs/remotes/template/tags/`);
 2. merges the newest release tag, `v<x.y.z>`; `REF=main make template-update` takes the template's unreleased work instead, and `REF=v0.1.0` a given release;
-3. puts back `README.md`, `modules/`, `site/` and `.github/workflows/ci.yml` exactly as the project had them;
+3. puts back `README.md`, `modules/`, `site/`, `openspec/` and `.github/workflows/ci.yml` exactly as the project had them;
 4. commits the merge, and prints what [`CHANGELOG.md`](../CHANGELOG.md) added. With `NO_COMMIT=1` it stops before committing, the merge staged, so its **In a project** work can go in the same commit; `git commit` finishes it and `git merge --abort` drops it.
 
 Read that output: each release's **In a project** notes say what a project must do, such as slimming a module's folder after the template takes over part of it. Do them, then `make verify`, and commit.

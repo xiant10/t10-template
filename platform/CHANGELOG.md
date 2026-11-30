@@ -4,6 +4,12 @@ What each release of the template changes, newest first, and what a project must
 
 Releases are git tags on the template; how to make one, and how a project takes it, is [`docs/template-updates.md`](docs/template-updates.md). A change that needs nothing from a project bumps the last number; one that asks a project to do something bumps the middle one and says what under **In a project**.
 
+## v0.14.4 (Nov 30, 2026)
+
+- **OpenSpec, for planning a change as specs before code.** `openspec/` holds a project's specs and changes and is the project's own (`lib.OWNED`), shipped empty with a starting `config.yaml` that says which paths a change may touch. The skills for Claude Code (`/openspec-propose`, `/openspec-apply-change`, `/openspec-archive-change` and the rest) are the template's, in `.agents/skills/` with links from `.claude/skills/`, from OpenSpec 2.2.0. How to use it is [`docs/openspec.md`](docs/openspec.md).
+
+**In a project:** nothing. To use the skills, `npm install -g @fission-ai/openspec@2.2.0` (Node 20.19 or newer), and add the project's own context to `openspec/config.yaml`.
+
 ## v0.14.3 (Nov 30, 2026)
 
 - **`make lint` passes again.** Two lines from v0.14.1, `make check`'s fresh-checkout warning and `make new-module`'s next steps, were longer than ruff's 170 characters. What they print is unchanged.
