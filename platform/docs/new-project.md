@@ -8,6 +8,7 @@ A project is this template plus four things of its own: `modules/` (each module'
 
 - Docker with Compose 2.24 or later and the buildx plugin (modules build with BuildKit; `make doctor` checks it), Python 3 and git. Nothing else: modules build and test inside Docker.
 - Read access to `xiant10/t10-template` (it's private), and to any module's repo or image the project uses from elsewhere.
+- Optional, to plan changes as specs: Node 20.19 or later and `npm install -g @fission-ai/openspec@2.2.0` ([`openspec.md`](openspec.md)).
 - For a server later: an SSH login to the host, which needs Docker, rsync and `docker login ghcr.io`.
 
 ## 2. Make the project
@@ -60,6 +61,8 @@ To use a real model, paste an OpenAI-compatible key as `LLM_API_KEY` in `site/se
 ## 5. Build and add a module
 
 A module is the business part of the project: a service with its own database, web app, tools and agent. Its code goes in `modules/<id>/src/`, in this project's repo, unless several projects share it (then see [`module.md`](module.md#a-module-in-its-own-repo)).
+
+To agree on what it does before building it, propose it first with `/openspec-propose` in Claude Code and review `openspec/changes/<name>/` ([`openspec.md`](openspec.md#a-change)); `/openspec-apply-change` then runs the steps below as its tasks.
 
 ```sh
 make new-module ID=crm            # service t10-crm, on the next free port
@@ -156,7 +159,7 @@ It prints what [`CHANGELOG.md`](../CHANGELOG.md) says about each release it brou
 
 | Path | Committed |
 | --- | --- |
-| `README.md`, `modules/`, `site/`, `.github/workflows/ci.yml` | Yes, the project's own |
+| `README.md`, `modules/`, `site/`, `openspec/`, `.github/workflows/ci.yml` | Yes, the project's own |
 | Everything else in the repo | Yes, from the template; never edited here |
 | `site/secrets/<env>.env` | Never. Only `<env>.enc.env`, once SOPS is built |
 | `modules/<id>/src/` cloned by `make clone` | Never: a module's own repo, kept out of git |
