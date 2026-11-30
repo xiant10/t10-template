@@ -129,12 +129,31 @@ A module made with `make new-module` serves an ontology from its first build: it
 
 **Letting the assistant act without asking.** An agent applies an `undoable` action itself and drafts a `propose` one, unless the person turns the module on under Workbench's Settings, "Let your assistant act without asking", and the agent's grant holds `<id>:apply`: then `<id>_act` applies `propose` actions too, audited with `auto_apply: true`. `never` stays people only. auth-server keeps `<id>:apply` on a grant's chain only while the person's switch is on. A module offers this by adding `<id>:apply` (and `<id>:act`) to its catalog's `agent` block, which the runtimes then request; the scaffold leaves it out, so its actions stay drafts. The contract is the t10 workspace's `contracts/ontology/`, and the package is t10-modkit's `ontology` ([docs/api.md](https://github.com/xiant10/t10-modkit/blob/main/docs/api.md)).
 
-The scaffold's `ontology.go` is an example: notes, kept in memory, which are private to their author until shared, with `note.create`, `note.edit` and `note.archive` for agents to draft. Replace it with the module's own records, read and written through its own tables, and the stores with `proposals.Postgres` and `undo.Postgres` in its schema. `m.NewOntology` puts it beside `module.Module`, which mounts its routes and lists its tools after the module's own.
+The scaffold's `ontology.go` is an example: notes, kept in memory, which are private to their author until shared, with `note.create`, `note.edit` and `note.archive` for agents to draft. Replace it with the module's own records, read and written through its own tables, and the stores with `proposals.Postgres` and `undo.Postgres` in its schema.
+
+#### Replacing the example
+
+The notes are named in five files of `modules/<id>/src/`, so change them together:
+
+| File | Change |
+| --- | --- |
+| `ontology.go` | The record type, its store, its object and action types |
+| `main.go` | `newOntology(s, newNotes(…))`: the store's constructor |
+| `server_test.go` | `TestOntology` (record IDs, counts and states), `TestSearchPagesByCursor` (how many a page holds: `Limit` + 1, since one more says there's a next page), `TestAgentsDraftNotes` |
+| `ontology.conformance.json` | The fixtures `make contract` runs the suite with, below |
+| `module/ontology.json` | Written, not edited: `make update-ontology MODULE=<id>` |
+
+Then `make fmt`, `make test` and `make contract`. What the fixtures in `ontology.conformance.json` must satisfy, which the suite reports only as a failed check:
+
+- `tokens.in_scope`, `person`, is a tenant administrator in the standalone run, who holds every permission. So `forbidden` must be refused by the module's own rule (say, only the author may archive, with no exemption for an administrator), and the seed records must belong to someone else (`usr_example`), or the action isn't forbidden to `person`.
+- `visible` is a record `person` sees; `out_of_scope`, `person:`, is the same person without permissions and must get not found for it.
+- `search.expect` is the total the filter finds, not a page: `limit` is the page size and `expect` is how many match in all.
+- `apply` acts on `$first:<type>`, the first record in the type's `DefaultSort` that the caller sees, so that record must be one the `apply` action is available on (not a closed one), or the first apply answers `wrong_state` instead of what the suite expects. `wrong_state` names a record it isn't available on. `m.NewOntology` puts it beside `module.Module`, which mounts its routes and lists its tools after the module's own.
 
 **The method.** Model the domain before writing routes:
 
 1. **Objects, links and actions first.** Name the records people talk about (each an object type with a title), how they connect (links, with properties of their own where the connection has them, such as a person's role on a deal), and each thing someone does to them (an action type with typed parameters and a permission). A screen or a tool is a view of those, not a reason for a new one.
-2. **Core or tenant layer.** What every company has is the core, in code and versioned: `ontologyVersion`, and `src/module/ontology.json`, the copy `TestOntologyIsPinned` keeps equal to the code. Raise the version when a change removes, retypes or loosens anything, and write the copy again with `UPDATE_ONTOLOGY=1`, so the change is a reviewed diff. What a company configures (its stages, its roles, the fields it keeps about people) is its tenant layer: values for an enum, and properties of its own. A tenant layer never adds an object or action type, and adds values only to a parameter marked `label`, whose effect doesn't depend on the value.
+2. **Core or tenant layer.** What every company has is the core, in code and versioned: `ontologyVersion`, and `src/module/ontology.json`, the copy `TestOntologyIsPinned` keeps equal to the code. Raise the version when a change removes, retypes or loosens anything, and write the copy again with `make update-ontology`, so the change is a reviewed diff. What a company configures (its stages, its roles, the fields it keeps about people) is its tenant layer: values for an enum, and properties of its own. A tenant layer never adds an object or action type, and adds values only to a parameter marked `label`, whose effect doesn't depend on the value.
 3. **Derived values.** A value computed from other records, such as a score, is `derived`, which no action sets, and with `sources`, so a reader and an agent can cite the records it came from.
 4. **Tiers.** Each action says what an agent may do with it: `never` (people only), `propose` (the agent drafts, the person confirms) or `undoable` (the agent acts, and the person can undo it in its window: it must be idempotent and have an undo). Anything that posts or changes money, consent or access is `never`, and is listed in `restricted`.
 5. **Private rows.** Scope is the module's: `Search` applies it before sorting and paging, and `Get` answers not found for a record the caller can't reach, exactly as for a missing one. Mark personal fields `sensitive` (`contact` or `personal`): agents always see them masked, and can't filter or sort on them.

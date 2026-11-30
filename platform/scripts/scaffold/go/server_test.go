@@ -112,7 +112,7 @@ func TestSearchPagesByCursor(t *testing.T) {
 // TestOntologyIsPinned keeps the pack's module/ontology.json, the core descriptor this module
 // publishes, equal to the code. make check reads it for the grant actions the generated tools
 // need. After a change to an object or action type, raise ontologyVersion when it removes,
-// retypes or loosens anything, and write the copy again with UPDATE_ONTOLOGY=1 go test, so the
+// retypes or loosens anything, and write the copy again with `make update-ontology MODULE=<id>` (UPDATE_ONTOLOGY=1 go test), so the
 // change is a reviewed diff.
 func TestOntologyIsPinned(t *testing.T) {
 	s := &Server{Module: module.Module{ID: moduleID, Service: service}}
@@ -129,7 +129,7 @@ func TestOntologyIsPinned(t *testing.T) {
 	}
 	pinned, err := os.ReadFile("module/ontology.json")
 	if err != nil || string(pinned) != string(got) {
-		t.Errorf("module/ontology.json isn't the ontology in the code: write it again with UPDATE_ONTOLOGY=1 (%v)", err)
+		t.Errorf("module/ontology.json isn't the ontology in the code: write it again with make update-ontology (UPDATE_ONTOLOGY=1 go test) (%v)", err)
 	}
 }
 

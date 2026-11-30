@@ -12,7 +12,7 @@ repo, and the project builds and runs it from here: its deployment is `modules/_
 | `tools.go` | Its own agent tools at `/mcp`, beside the generated ones; replace the example with the module's own |
 | `server_test.go` | Tests of its own tools and routes, with `module.Fake` for auth-server: no stack needed |
 | `go.mod` | Its dependencies, among them `github.com/xiant10/t10-modkit` at the template's pinned tag, `T10_MODKIT` |
-| `module/` | The pack: `module.env`, its permission catalog, its agent, its OAuth clients, and `ontology.json`, its published core descriptor (`UPDATE_ONTOLOGY=1 go test` writes it) ([`platform/docs/module.md`](../../../platform/docs/module.md)) |
+| `module/` | The pack: `module.env`, its permission catalog, its agent, its OAuth clients, and `ontology.json`, its published core descriptor (`make update-ontology MODULE=__id__` writes it) ([`platform/docs/module.md`](../../../platform/docs/module.md)) |
 | `Dockerfile` | The image, with the pack at `/module`; its `test` stage runs vet and the tests |
 
 What every module answers (`/readyz`, `/v1/module`, `/v1/access`, the MCP protocol, and checking
@@ -22,7 +22,9 @@ a person's or an agent's token against auth-server) comes from t10-modkit,
 From the project's root:
 
 ```sh
+make fmt MODULE=__id__         # gofmt, in Docker: the test stage fails on unformatted code
 make test MODULE=__id__        # vet and tests, in Docker
+make update-ontology MODULE=__id__  # after changing its object or action types: writes module/ontology.json
 make contract MODULE=__id__    # it alone, with its own Postgres: the module contract (platform/docs/integration.md)
 make up                        # builds it from here and runs it with the foundation
 make reload MODULE=__id__      # after a change: rebuild and restart it, and what reads its pack
