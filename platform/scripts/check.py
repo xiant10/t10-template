@@ -53,7 +53,8 @@ def run(*cmd, **env):
 r = run(sys.executable, "-I", "-B", "platform/scripts/render.py", ENV)
 if r.returncode != 0 and "is not set" in r.stderr and lib.shape(ENV) == "local" and not lib.secrets_file(ENV).exists():
     # A fresh checkout: local's secrets are made by the first `make up`, so there's nothing to render yet.
-    print(f"warn {lib.secrets_file(ENV).relative_to(lib.ROOT)} doesn't exist yet, so the bundle can't render and the rest isn't checked: make up makes it, then make check")
+    print(f"warn {lib.secrets_file(ENV).relative_to(lib.ROOT)} doesn't exist yet, so the bundle can't render "
+          "and the rest isn't checked: make up makes it, then make check")
     lib.finish()
 hint = "\n     (a new module's secrets are made by make up, or make secrets-init)" if "is not set" in r.stderr else ""
 check(f"the bundle for {ENV} renders", r.returncode == 0, r.stderr.strip()[-400:] + hint)
