@@ -4,6 +4,15 @@ What each release of the template changes, newest first, and what a project must
 
 Releases are git tags on the template; how to make one, and how a project takes it, is [`docs/template-updates.md`](docs/template-updates.md). A change that needs nothing from a project bumps the last number; one that asks a project to do something bumps the middle one and says what under **In a project**.
 
+## v0.14.2 (Nov 30, 2026)
+
+From a project's first module with undoable actions:
+
+- **The scaffold's conformance fixture works once a module has an undo action.** `ontology.conformance.json`'s `out_of_scope` token is `person@usr_other:`, another person without permissions, instead of `person:`, the same person without them. The undo and Done for you lists are each person's own, so with an `undo` case the suite failed "GET /v1/undo lists another person's undo" and "GET /v1/done lists another person's entry". The scaffold's notes have no undo action, so the checks were skipped and this never showed.
+- **`module.md`** says which fixtures the suite applies without an `Idempotency-Key` (`forbidden`, `wrong_state`, `apply`, `undo.dependent`), so they can't be `undoable` actions, and how to name an `undo.dependent` for an action that creates a record (`$newest:<type>`).
+
+**In a project:** nothing for modules made from now on. A module made earlier whose fixtures name an `undo` action sets `out_of_scope` to `person@usr_other:` in its own `src/ontology.conformance.json`, which `make template-update` doesn't touch.
+
 ## v0.14.1 (Nov 30, 2026)
 
 What a first project made from the template ran into:
