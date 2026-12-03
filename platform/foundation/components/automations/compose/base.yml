@@ -19,6 +19,8 @@ services:
       <<: *auth
       AGENT_URL: http://ai-gateway-agent:18090/agent
       AGENT_CONTROL_URL: http://t10-agent-control:8085
+      # How each firing about a collab item ended goes back to collab, which shows a stalled agent on the task.
+      RUN_RESULTS: collab=http://t10-collab:8082
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:18030/readyz"]
       <<: *health

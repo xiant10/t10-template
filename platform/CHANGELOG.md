@@ -4,6 +4,18 @@ What each release of the template changes, newest first, and what a project must
 
 Releases are git tags on the template; how to make one, and how a project takes it, is [`docs/template-updates.md`](docs/template-updates.md). A change that needs nothing from a project bumps the last number; one that asks a project to do something bumps the middle one and says what under **In a project**.
 
+## v0.14.5 (Dec 3, 2026)
+
+- **Server pins** (`platform/foundation/config/server/versions.env`) are Dec 3's `latest`, which has:
+  - collab's work groups and team hand-offs, with a team's lifecycle;
+  - workflow branches: a stage may go on to one of several ways, each with a "when", and the holder picks one when passing;
+  - Workbench's workflow editor on a page of its own, which flags a stage that would cross to another way;
+  - a task's stage shown more clearly;
+  - agent teammates on Ti that write and send again.
+- **The automations component sends collab its run results** (`RUN_RESULTS: collab=http://t10-collab:8082`): how each firing about a collab item ended goes back to collab, which shows a stalled agent on the task.
+
+**In a project:** nothing. A server override of a foundation image in `site/config/server/versions.env` keeps its old pin; remove it to take these.
+
 ## v0.14.4 (Nov 30, 2026)
 
 - **OpenSpec, for planning a change as specs before code.** `openspec/` holds a project's specs and changes and is the project's own (`lib.OWNED`), shipped empty with a starting `config.yaml` that says which paths a change may touch. The skills for Claude Code (`/openspec-propose`, `/openspec-apply-change`, `/openspec-archive-change` and the rest) are the template's, in `.agents/skills/` with links from `.claude/skills/`, from OpenSpec 2.2.0. How to use it is [`docs/openspec.md`](docs/openspec.md).
