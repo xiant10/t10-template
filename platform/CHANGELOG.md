@@ -4,6 +4,13 @@ What each release of the template changes, newest first, and what a project must
 
 Releases are git tags on the template; how to make one, and how a project takes it, is [`docs/template-updates.md`](docs/template-updates.md). A change that needs nothing from a project bumps the last number; one that asks a project to do something bumps the middle one and says what under **In a project**.
 
+## v0.14.6 (Dec 3, 2026)
+
+- **Tenants can build agent teammates on Ti** (`platform/foundation/agent-routes.json`: `tenant_agents.teammates`). Without it, Workbench's New work group stopped at Teammates with "This tenant has no agent that can be a teammate", because no agent allowed them.
+- **Server pins** are unchanged: v0.14.5's are still each foundation image's `latest`.
+
+**In a project:** a deployment that's already running keeps the agent catalog it published first. Take this with `make routes-publish` (on a server, with its `ENV`), then check that New work group's Teammates step offers "In t10". A project whose `site/agent-routes.json` overrides Ti's `tenant_agents` adds `"teammates": true` there.
+
 ## v0.14.5 (Dec 3, 2026)
 
 - **Server pins** (`platform/foundation/config/server/versions.env`) are Dec 3's `latest`, which has:

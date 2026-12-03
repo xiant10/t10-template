@@ -67,7 +67,8 @@
         "customize": true,
         "models": [
           "chat"
-        ]
+        ],
+        "teammates": true
       },
       "open": true
     },
