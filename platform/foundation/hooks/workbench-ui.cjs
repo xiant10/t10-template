@@ -42,13 +42,24 @@ const say = (name, ok, detail = "") => console.log(JSON.stringify({ name, ok: !!
       await page.getByRole("link", { name: "Work groups" }).first().waitFor({ timeout: 15000 });
     })) &&
     (await step("New work group reaches Teammates and offers an agent", async () => {
+      // Each action says what it was doing and what the page showed, should it time out.
+      const doing = async (what, fn) => {
+        try {
+          await fn();
+        } catch (e) {
+          const shown = (await page.locator("main, [role=dialog]").last().innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 300);
+          throw new Error(`${what}: ${e.message.split("\n")[0]}; the page shows: ${shown}`);
+        }
+      };
       await page.goto(home + "work-groups", { waitUntil: "networkidle" });
-      await page.getByRole("button", { name: "From a template" }).click();
       const wizard = page.locator(".team-wizard");
-      await wizard.getByRole("radio", { name: /^Software delivery/ }).click();
-      await wizard.getByRole("textbox", { name: /work group name/i }).or(wizard.getByPlaceholder("Such as Payments")).first().fill("Smoke check");
-      await wizard.getByRole("button", { name: /^Next/ }).click();
-      await wizard.locator('li[aria-current=step]:has-text("Teammates")').waitFor({ timeout: 10000 });
+      await doing("opening From a template", () => page.getByRole("button", { name: "From a template" }).click({ timeout: 15000 }));
+      await doing("picking Software delivery", () => wizard.getByRole("radio", { name: /^Software delivery/ }).click({ timeout: 15000 }));
+      await doing("naming it", () => wizard.getByPlaceholder("Such as Payments").fill("Smoke check", { timeout: 15000 }));
+      await doing("going on to Teammates", async () => {
+        await wizard.getByRole("button", { name: /^Next/ }).click({ timeout: 15000 });
+        await wizard.locator('li[aria-current=step]:has-text("Teammates")').waitFor({ timeout: 10000 });
+      });
       await page.waitForLoadState("networkidle");
       const none = wizard.getByText("no agent that can be a teammate");
       const offered = wizard.locator(".team-wizard-body").getByText(/^In t10\./).first();

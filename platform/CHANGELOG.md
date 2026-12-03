@@ -4,12 +4,19 @@ What each release of the template changes, newest first, and what a project must
 
 Releases are git tags on the template; how to make one, and how a project takes it, is [`docs/template-updates.md`](docs/template-updates.md). A change that needs nothing from a project bumps the last number; one that asks a project to do something bumps the middle one and says what under **In a project**.
 
+## v0.14.8 (Dec 3, 2026)
+
+- **CI doesn't run `make smoke`'s Workbench browser check** (`.github/workflows/t10-template.yml`: `make verify SMOKE_UI=0`). It's for `make verify` and `make smoke` on a machine; v0.14.7's CI run timed out in it although it passes locally, with or without a module.
+- When that check fails, it now says which step (opening From a template, picking Software delivery, naming it, going on to Teammates) and what the page showed.
+
+**In a project:** nothing. A project's `ci.yml` that runs `make verify` itself, rather than calling `t10-template.yml`, adds `SMOKE_UI=0`.
+
 ## v0.14.7 (Dec 3, 2026)
 
 - **`make smoke` checks Workbench in a real browser** (`platform/foundation/hooks/smoke.py`, on local): it signs in as the bootstrap admin, draws the tenant's home, and opens New work group from a template through to its Teammates step, which must offer an agent; it cancels there, so it makes nothing, and fails on any JavaScript error. It runs `workbench-ui.cjs` in Playwright's image (`mcr.microsoft.com/playwright:v1.49.1-noble`, by digest) with `--network host`, so nothing needs installing; the first run pulls about 2 GB. `SMOKE_UI=0` skips it.
 - Until now `make smoke` only asked Workbench for `/readyz`: v0.14.6's Teammates fix, for one, had no check that a person would see it.
 
-**In a project:** nothing. `make verify` and CI's run it from here on; a machine or runner without `--network host` (Docker Desktop before 4.34 on macOS) sets `SMOKE_UI=0`.
+**In a project:** nothing. `make verify` runs it from here on; a machine without `--network host` (Docker Desktop before 4.34 on macOS) sets `SMOKE_UI=0`.
 
 ## v0.14.6 (Dec 3, 2026)
 

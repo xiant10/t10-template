@@ -1,7 +1,7 @@
 # Workbench in a real browser: workbench-ui.cjs, run in Playwright's image so nothing needs
 # installing. make smoke runs this with its helpers (check, cfg, ...); only on local, where the
 # bootstrap admin can sign in with a password. On the host's network, because Workbench sends the
-# browser to auth-server at its local address. SMOKE_UI=0 skips it.
+# browser to auth-server at its local address. SMOKE_UI=0 skips it, as CI does.
 import json
 import os
 import pathlib

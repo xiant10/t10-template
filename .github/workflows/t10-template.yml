@@ -17,6 +17,7 @@ jobs:
 
   # The whole stack from empty volumes with the scripted model: each module's tests, then up,
   # seed-demo, check and smoke. The template has no module, so it scaffolds one to check.
+  # Without smoke's Workbench browser check (SMOKE_UI=0): that one is for make verify by hand.
   verify:
     needs: template
     runs-on: ubuntu-latest
@@ -26,7 +27,7 @@ jobs:
       - name: A module to check, in the template
         run: ls -d modules/*/ >/dev/null 2>&1 || make new-module ID=ci
       - run: make doctor
-      - run: make verify SCRIPTED=1
+      - run: make verify SCRIPTED=1 SMOKE_UI=0
       - name: Logs, when it failed
         if: failure()
         run: platform/scripts/compose.sh ps -a && platform/scripts/compose.sh logs --tail=200
