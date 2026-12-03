@@ -4,6 +4,13 @@ What each release of the template changes, newest first, and what a project must
 
 Releases are git tags on the template; how to make one, and how a project takes it, is [`docs/template-updates.md`](docs/template-updates.md). A change that needs nothing from a project bumps the last number; one that asks a project to do something bumps the middle one and says what under **In a project**.
 
+## v0.14.7 (Dec 3, 2026)
+
+- **`make smoke` checks Workbench in a real browser** (`platform/foundation/hooks/smoke.py`, on local): it signs in as the bootstrap admin, draws the tenant's home, and opens New work group from a template through to its Teammates step, which must offer an agent; it cancels there, so it makes nothing, and fails on any JavaScript error. It runs `workbench-ui.cjs` in Playwright's image (`mcr.microsoft.com/playwright:v1.49.1-noble`, by digest) with `--network host`, so nothing needs installing; the first run pulls about 2 GB. `SMOKE_UI=0` skips it.
+- Until now `make smoke` only asked Workbench for `/readyz`: v0.14.6's Teammates fix, for one, had no check that a person would see it.
+
+**In a project:** nothing. `make verify` and CI's run it from here on; a machine or runner without `--network host` (Docker Desktop before 4.34 on macOS) sets `SMOKE_UI=0`.
+
 ## v0.14.6 (Dec 3, 2026)
 
 - **Tenants can build agent teammates on Ti** (`platform/foundation/agent-routes.json`: `tenant_agents.teammates`). Without it, Workbench's New work group stopped at Teammates with "This tenant has no agent that can be a teammate", because no agent allowed them.
