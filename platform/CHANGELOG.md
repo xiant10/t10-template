@@ -4,6 +4,15 @@ What each release of the template changes, newest first, and what a project must
 
 Releases are git tags on the template; how to make one, and how a project takes it, is [`docs/template-updates.md`](docs/template-updates.md). A change that needs nothing from a project bumps the last number; one that asks a project to do something bumps the middle one and says what under **In a project**.
 
+## v0.16.0 (Dec 4, 2026)
+
+- **t10-modkit v0.9.0**, with **`ontology/search`**: a search's filter, sort, cursor and free text, compiled to SQL over a module's map of properties to columns (`search.Compile`) or run over rows in memory (`search.Rows`), in the same order: by the sort property, then by ID, both in the sort's direction. A module no longer writes its own paging.
+- **The scaffold's example shows the current ontology:** `note.edit` declares `When` its note is open; the note's state moves by `Transitions` (`archive`, and `reopen`, which only people take); `note.archive` became `note.move`, whose `to` picks a step; one `facts` function feeds `View` and the search, which uses `search.Rows`. So `make contract` on a new module runs the suite's when, open-values and transition checks instead of skipping them.
+- **New modules keep drafts and undo entries in their database:** `main.go` makes their tables in the module's schema and uses `proposals.Postgres` and `undo.Postgres`, so a draft outlasts a restart.
+- **The ontology conformance suite** (`platform/tests/ontology/`) first checks that `ontology.conformance.json`'s `forbidden`, `wrong_state` and `apply` fixtures fit, and names the fixture, its record and the rule it breaks when one doesn't.
+
+**In a project:** in each module, `go get github.com/xiant10/t10-modkit@v0.9.0 && go mod tidy` in `modules/<id>/src/`, then `make contract MODULE=<id>`: a fixture the new first check names is one that only passed by chance before. Existing modules keep working as they are. To drop a module's own search code, replace its filter, sort and cursor with `search.Rows` or `search.Compile` ([`docs/module.md`](docs/module.md#model-its-ontology)), and a module still on the memory stores moves to `proposals.Postgres` and `undo.Postgres` as the scaffold's `main.go` does.
+
 ## v0.15.0 (Dec 3, 2026)
 
 - **t10-modkit v0.8.0** (`T10_MODKIT` in `platform/foundation/versions.env`, which `make new-module` writes into a new module's `go.mod`). Since v0.6.1 the ontology library:

@@ -1,18 +1,15 @@
 package main
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/xiant10/t10-modkit/module"
 	"github.com/xiant10/t10-modkit/ontology"
-	"github.com/xiant10/t10-modkit/ontology/proposals"
-	"github.com/xiant10/t10-modkit/ontology/undo"
+	"github.com/xiant10/t10-modkit/ontology/search"
 )
 
 // The module's ontology (platform/docs/module.md, "Model its ontology"): its records as object
@@ -21,9 +18,9 @@ import (
 // routes, and the __id___describe, _search, _get and _propose agent tools from them, so they
 // can't drift apart. Agents only draft (tier propose); a person confirms each draft.
 //
-// The example is notes, kept in memory. Replace it with the module's own records, read and
-// written through its own tables, and the stores with proposals.Postgres and undo.Postgres,
-// whose Migrations go in the module's schema.
+// The example is notes, kept in memory, whose state moves by declared transitions. Replace it
+// with the module's own records, read and written through its own tables. Drafts and undo
+// entries are in the module's database already (main.go).
 
 // useAction is the permission the example's actions need; a tenant admin holds every one.
 const useAction = "__id__:use"
@@ -59,6 +56,10 @@ func (n *notes) tenant(id string) []*note {
 			{ID: "n_third", Title: "Third note", State: "open", Author: "usr_example", Shared: true, Revision: 1, Updated: at.Add(2 * time.Hour)},
 			{ID: "n_private", Title: "Someone's own note", State: "open", Author: "usr_example", Revision: 1, Updated: at.Add(3 * time.Hour)},
 			{ID: "n_archived", Title: "An archived note", State: "archived", Author: "usr_example", Shared: true, Revision: 1, Updated: at.Add(-time.Hour)},
+			// The person a module running alone signs in as writes these, so they may archive and
+			// reopen them, and make contract finds both steps.
+			{ID: "n_mine", Title: "My own note", State: "open", Author: "usr_alone", Revision: 1, Updated: at.Add(-2 * time.Hour)},
+			{ID: "n_mine_archived", Title: "My archived note", State: "archived", Author: "usr_alone", Revision: 1, Updated: at.Add(-3 * time.Hour)},
 		}
 	}
 	return n.tenants[id]
@@ -70,11 +71,25 @@ func canUse(c module.Caller) bool { return c.TenantAdmin || slices.Contains(c.Pe
 // query, before sorting and paging, so a search never sees what a get would refuse.
 func visible(c module.Caller, r note) bool { return canUse(c) && (r.Shared || r.Author == c.UserID) }
 
-// newOntology declares the module's object and action types on s.Module.
-func newOntology(s *Server, store *notes) {
-	reg := s.NewOntology(ontology.Options[module.Caller]{
-		Version: ontologyVersion, Proposals: &proposals.Memory{}, Undo: &undo.Memory{},
-	})
+// noteSteps are the note's lifecycle: how its state moves. note.move takes one by its ID, and the
+// library offers only those open from the note's state, so the list and the refusal can't disagree.
+// Only people reopen a note: an agent never sees that step.
+var noteSteps = []ontology.Transition{
+	{ID: "archive", Label: "Archive", LabelZh: "归档", From: []string{"open"}, To: "archived"},
+	{ID: "reopen", Label: "Reopen", LabelZh: "重新打开", From: []string{"archived"}, To: "open", Agent: ontology.Never},
+}
+
+// facts are a note's properties as a reader sees them: what View answers and what a search
+// filters, sorts and pages on, named once.
+func facts(r note) map[string]any {
+	return map[string]any{"title": r.Title, "body": r.Body, "state": r.State, "shared": r.Shared, "updated_at": r.Updated.UTC().Format(time.RFC3339)}
+}
+
+// newOntology declares the module's object and action types on s.Module, with its drafts and
+// undo entries in p and u: proposals.Postgres and undo.Postgres in the module's database
+// (main.go), the memory stores in tests.
+func newOntology(s *Server, store *notes, p ontology.ProposalStore, u ontology.UndoStore) {
+	reg := s.NewOntology(ontology.Options[module.Caller]{Version: ontologyVersion, Proposals: p, Undo: u})
 	ontology.AddObject(reg, ontology.ObjectType[module.Caller, note]{
 		Name: "note", Label: "Note", LabelZh: "笔记", Description: "A note someone in the company wrote.",
 		Title: "title",
@@ -85,20 +100,15 @@ func newOntology(s *Server, store *notes) {
 			"shared":     {Type: ontology.Boolean, Name: "Shared", NameZh: "共享"},
 			"updated_at": {Type: ontology.Timestamp, Name: "Updated", NameZh: "更新时间"},
 		},
+		Transitions: map[string][]ontology.Transition{"state": noteSteps},
 		DefaultSort: ontology.Sort{Property: "updated_at", Desc: true},
+		TextSearch:  []string{"title", "body"},
 		Search:      store.search,
 		Get:         store.get,
 		View: func(_ context.Context, _ module.Caller, r note) ontology.Object {
-			return ontology.Object{ID: r.ID, Title: r.Title, Revision: r.Revision, Properties: map[string]any{
-				"title": r.Title, "body": r.Body, "state": r.State, "shared": r.Shared, "updated_at": r.Updated.Format(time.RFC3339)}}
+			return ontology.Object{ID: r.ID, Title: r.Title, Revision: r.Revision, Properties: facts(r)}
 		},
 	})
-	open := func(_ context.Context, _ module.Caller, r note) string {
-		if r.State != "open" {
-			return "wrong_state"
-		}
-		return ""
-	}
 	ontology.AddAction(reg, ontology.ActionType[module.Caller, struct{}]{
 		Name: "note.create", Label: "New note", LabelZh: "新建笔记", Description: "Write a new note.",
 		Permission: useAction, Agent: ontology.Propose,
@@ -113,9 +123,12 @@ func newOntology(s *Server, store *notes) {
 			return ontology.Result{Type: "note", ID: id}, nil
 		},
 	})
+	// When is the state an action needs: the library refuses any other with wrong_state and
+	// names what it needs, before Apply runs, and describe shows it.
 	ontology.AddAction(reg, ontology.ActionType[module.Caller, note]{
 		Name: "note.edit", On: "note", Label: "Edit", LabelZh: "编辑", Description: "Change an open note's title or text.",
-		Permission: useAction, Agent: ontology.Propose, Available: open,
+		Permission: useAction, Agent: ontology.Propose,
+		When: &ontology.When{Property: "state", In: []string{"open"}},
 		Params: map[string]ontology.Param{
 			"title": {Type: ontology.String, Name: "Title", NameZh: "标题"},
 			"body":  {Type: ontology.Text, Name: "Text", NameZh: "内容"},
@@ -131,17 +144,27 @@ func newOntology(s *Server, store *notes) {
 			})
 		},
 	})
+	// A transition parameter: "to" is one of noteSteps' IDs. Available keeps the rule that isn't
+	// the note's state, who may move it; the library checks after Apply that the state ended at
+	// the step's To.
 	ontology.AddAction(reg, ontology.ActionType[module.Caller, note]{
-		Name: "note.archive", On: "note", Label: "Archive", LabelZh: "归档", Description: "Archive an open note. Only its author may.",
+		Name: "note.move", On: "note", Label: "Move", LabelZh: "变更状态", Description: "Archive an open note, or reopen an archived one. Only its author may.",
 		Permission: useAction, Agent: ontology.Propose,
-		Available: func(ctx context.Context, c module.Caller, r note) string {
+		Params: map[string]ontology.Param{
+			"to": {Type: ontology.Enum, Name: "Step", NameZh: "操作", Required: true, Transition: "state"},
+		},
+		Available: func(_ context.Context, c module.Caller, r note) string {
 			if r.Author != c.UserID {
 				return "forbidden"
 			}
-			return open(ctx, c, r)
+			return ""
 		},
 		Apply: func(_ context.Context, c module.Caller, r note, in ontology.Input) (ontology.Result, error) {
-			return ontology.Result{}, store.update(c, r.ID, in.Revision, func(n *note) { n.State = "archived" })
+			i := slices.IndexFunc(noteSteps, func(t ontology.Transition) bool { return t.ID == str(in.Params["to"]) })
+			if i < 0 {
+				return ontology.Result{}, ontology.ErrWrongState
+			}
+			return ontology.Result{}, store.update(c, r.ID, in.Revision, func(n *note) { n.State = noteSteps[i].To })
 		},
 	})
 }
@@ -156,77 +179,19 @@ func str(v any) string {
 	return fmt.Sprint(v)
 }
 
-// search answers the caller's tenant's notes, scope first, then filtered, sorted and paged.
+// search answers the caller's tenant's notes, scope first, then filtered, sorted and paged by
+// t10-modkit's ontology/search. A module's own table does the same in SQL with search.Compile,
+// its scope in its own WHERE beside what Compile answers.
 func (n *notes) search(_ context.Context, c module.Caller, q ontology.Query) ([]note, error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	var out []note
+	var mine []note
 	for _, r := range n.tenant(c.TenantID) {
-		if visible(c, *r) && (q.Filter == nil || matches(*r, *q.Filter)) {
-			out = append(out, *r)
+		if visible(c, *r) {
+			mine = append(mine, *r)
 		}
 	}
-	// The sort value as a string that orders as the value does. Times are to the
-	// second, as View answers them, so a page's cursor holds the same value.
-	key := func(r note) string {
-		switch q.Sort.Property {
-		case "title":
-			return r.Title
-		case "body":
-			return r.Body
-		case "state":
-			return r.State
-		case "shared":
-			return str(r.Shared)
-		case "updated_at":
-			return r.Updated.UTC().Format(time.RFC3339)
-		}
-		return ""
-	}
-	order := func(aKey, aID, bKey, bID string) int {
-		d := cmp.Compare(aKey, bKey)
-		if q.Sort.Desc {
-			d = -d
-		}
-		return cmp.Or(d, cmp.Compare(aID, bID))
-	}
-	slices.SortFunc(out, func(a, b note) int { return order(key(a), a.ID, key(b), b.ID) })
-	// A page starts after the cursor's sort value and ID, not after a row: that
-	// row may since have changed, gone, or left the caller's scope. A store
-	// does the same in SQL: WHERE sort > $value OR (sort = $value AND id > $id),
-	// with < for a descending sort.
-	if q.After != nil {
-		after := str(q.After.Value)
-		out = slices.DeleteFunc(out, func(r note) bool { return order(key(r), r.ID, after, q.After.ID) <= 0 })
-	}
-	return out[:min(len(out), q.Limit+1)], nil
-}
-
-// matches is a filter over the example's properties; a module's own store turns it into SQL.
-func matches(r note, f ontology.Filter) bool {
-	if len(f.And) > 0 {
-		for _, g := range f.And {
-			if !matches(r, g) {
-				return false
-			}
-		}
-		return true
-	}
-	value := map[string]string{"title": r.Title, "body": r.Body, "state": r.State, "shared": str(r.Shared), "updated_at": r.Updated.Format(time.RFC3339)}[f.Property]
-	switch f.Op {
-	case ontology.Eq:
-		return value == str(f.Value)
-	case ontology.In:
-		list, _ := f.Value.([]any)
-		return slices.ContainsFunc(list, func(v any) bool { return str(v) == value })
-	case ontology.Contains:
-		return strings.Contains(strings.ToLower(value), strings.ToLower(str(f.Value)))
-	case ontology.Lt:
-		return value < str(f.Value)
-	case ontology.Gt:
-		return value > str(f.Value)
-	}
-	return false
+	return search.Rows(mine, func(r note) string { return r.ID }, facts, q), nil
 }
 
 func (n *notes) get(_ context.Context, c module.Caller, id string) (note, error) {

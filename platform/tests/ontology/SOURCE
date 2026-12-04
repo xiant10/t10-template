@@ -1,1 +1,1 @@
-contracts/ontology/ at the t10 workspace's commit fa545e10a92b9725e8f3273552475137826f9dde (2026-12-03): conformance.ts, descriptor.ts, descriptor.schema.json and interfaces.json, copied unchanged. make contract runs conformance.ts; make test-template runs descriptor.ts on fixtures/.
+contracts/ontology/ at the t10 workspace's commit dcda92749275c8ac42907c89409eda3740e5dde9 (2026-12-03): conformance.ts, descriptor.ts, descriptor.schema.json and interfaces.json, copied unchanged. make contract runs conformance.ts; make test-template runs descriptor.ts on fixtures/.
