@@ -39,21 +39,37 @@
           "name_zh": "更新时间"
         }
       },
-      "links": {}
+      "links": {},
+      "text_search": [
+        "title",
+        "body"
+      ],
+      "transitions": {
+        "state": [
+          {
+            "id": "archive",
+            "label": "Archive",
+            "label_zh": "归档",
+            "from": [
+              "open"
+            ],
+            "to": "archived"
+          },
+          {
+            "id": "reopen",
+            "label": "Reopen",
+            "label_zh": "重新打开",
+            "from": [
+              "archived"
+            ],
+            "to": "open",
+            "agent": "never"
+          }
+        ]
+      }
     }
   },
   "action_types": {
-    "note.archive": {
-      "label": "Archive",
-      "label_zh": "归档",
-      "description": "Archive an open note. Only its author may.",
-      "on": "note",
-      "params": {},
-      "permission": "__id__:use",
-      "idempotent": false,
-      "undo": false,
-      "agent": "propose"
-    },
     "note.create": {
       "label": "New note",
       "label_zh": "新建笔记",
@@ -96,6 +112,31 @@
           "type": "string",
           "name": "Title",
           "name_zh": "标题"
+        }
+      },
+      "permission": "__id__:use",
+      "idempotent": false,
+      "undo": false,
+      "agent": "propose",
+      "when": {
+        "property": "state",
+        "in": [
+          "open"
+        ]
+      }
+    },
+    "note.move": {
+      "label": "Move",
+      "label_zh": "变更状态",
+      "description": "Archive an open note, or reopen an archived one. Only its author may.",
+      "on": "note",
+      "params": {
+        "to": {
+          "type": "enum",
+          "name": "Step",
+          "name_zh": "操作",
+          "required": true,
+          "transition": "state"
         }
       },
       "permission": "__id__:use",

@@ -129,7 +129,15 @@ A module made with `make new-module` serves an ontology from its first build: it
 
 **Letting the assistant act without asking.** An agent applies an `undoable` action itself and drafts a `propose` one, unless the person turns the module on under Workbench's Settings, "Let your assistant act without asking", and the agent's grant holds `<id>:apply`: then `<id>_act` applies `propose` actions too, audited with `auto_apply: true`. `never` stays people only. auth-server keeps `<id>:apply` on a grant's chain only while the person's switch is on. A module offers this by adding `<id>:apply` (and `<id>:act`) to its catalog's `agent` block, which the runtimes then request; the scaffold leaves it out, so its actions stay drafts. The contract is the t10 workspace's `contracts/ontology/`, and the package is t10-modkit's `ontology` ([docs/api.md](https://github.com/xiant10/t10-modkit/blob/main/docs/api.md)).
 
-The scaffold's `ontology.go` is an example: notes, kept in memory, which are private to their author until shared, with `note.create`, `note.edit` and `note.archive` for agents to draft. Replace it with the module's own records, read and written through its own tables, and the stores with `proposals.Postgres` and `undo.Postgres` in its schema.
+The scaffold's `ontology.go` is an example: notes, kept in memory, which are private to their author until shared, with `note.create`, `note.edit` and `note.move` for agents to draft. It shows the parts a real module uses:
+
+- `note.edit` declares `When: &ontology.When{Property: "state", In: []string{"open"}}`, so an archived note is refused with `wrong_state` and what it `needs`, before `Apply` runs.
+- The note's lifecycle is `Transitions` of `state`: `archive` (open → archived) and `reopen` (archived → open, `Agent: ontology.Never`, so only people reopen). `note.move`'s `to` is `Transition: "state"`: the library offers only the steps open from the note's state, and checks after `Apply` that the state ended at the step's `to`. `Available` keeps only the rule that isn't the state: only the author moves a note.
+- One `facts` function is the note's properties, for both `View` and the search.
+- `search` applies the caller's scope, then leaves the filter, sort, cursor and free text to t10-modkit's `ontology/search`: `search.Rows` over rows in memory. Over the module's own table, `search.Compile(q, cols, "t.id", &search.Args{First: n})` gives the `WHERE` and `ORDER BY` beside the module's own scope, from a map of the properties it can query to their SQL, and pages the same way.
+- Drafts and undo entries are in the module's database: `main.go` makes their tables in the module's schema (its ID, with `_` for `-`) and passes `proposals.Postgres` and `undo.Postgres`; the tests pass the memory stores.
+
+Replace the notes with the module's own records, read and written through its own tables.
 
 #### Replacing the example
 
@@ -138,14 +146,14 @@ The notes are named in five files of `modules/<id>/src/`, so change them togethe
 | File | Change |
 | --- | --- |
 | `ontology.go` | The record type, its store, its object and action types |
-| `main.go` | `newOntology(s, newNotes(…))`: the store's constructor |
-| `server_test.go` | `TestOntology` (record IDs, counts and states), `TestSearchPagesByCursor` (how many a page holds: `Limit` + 1, since one more says there's a next page), `TestAgentsDraftNotes` |
+| `main.go` | `newOntology(s, newNotes(…), …)`: the store's constructor |
+| `server_test.go` | `TestOntology` (record IDs, counts and states), `TestNoteSteps` (the steps open on a record, and one closed to agents), `TestSearchPagesByCursor` (how many a page holds: `Limit` + 1, since one more says there's a next page), `TestAgentsDraftNotes` |
 | `ontology.conformance.json` | The fixtures `make contract` runs the suite with, below |
 | `module/ontology.json` | Written, not edited: `make update-ontology MODULE=<id>` |
 
-Then `make fmt`, `make test` and `make contract`. What the fixtures in `ontology.conformance.json` must satisfy, which the suite reports only as a failed check:
+Then `make fmt`, `make test` and `make contract`. What the fixtures in `ontology.conformance.json` must satisfy. The suite's first check, "the config's fixtures fit", reads the `forbidden`, `wrong_state` and `apply` records' action lists and names a fixture that breaks one of these rules, with the record and what its entry says:
 
-- `tokens.in_scope`, `person`, is a tenant administrator in the standalone run, who holds every permission. So `forbidden` must be refused by the module's own rule (say, only the author may archive, with no exemption for an administrator), and the seed records must belong to someone else (`usr_example`), or the action isn't forbidden to `person`.
+- `tokens.in_scope`, `person`, is a tenant administrator in the standalone run, who holds every permission. So `forbidden` must be refused by the module's own rule (say, only the author may archive, with no exemption for an administrator), on a seed record that belongs to someone else (`usr_example`), or the action isn't forbidden to `person`. The seed's records by `usr_alone`, the person a module running alone signs in as, give the suite steps that person may take.
 - `visible` is a record `person` sees; `out_of_scope`, `person@usr_other:`, is another person in the same tenant without permissions and must get not found for it. It must be another person, not `person:` (the same person without permissions): the undo and Done for you lists are each person's own, so once the fixtures name an `undo` action, `person:` sees the undo and Done entries `person` just made, and those checks fail.
 - `search.expect` is the total the filter finds, not a page: `limit` is the page size and `expect` is how many match in all.
 - `apply` acts on `$first:<type>`, the first record in the type's `DefaultSort` that the caller sees, so that record must be one the `apply` action is available on (not a closed one), or the first apply answers `wrong_state` instead of what the suite expects. `wrong_state` names a record it isn't available on. `m.NewOntology` puts it beside `module.Module`, which mounts its routes and lists its tools after the module's own.

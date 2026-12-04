@@ -11,6 +11,8 @@ import (
 
 	"github.com/xiant10/t10-modkit/module"
 	"github.com/xiant10/t10-modkit/ontology"
+	"github.com/xiant10/t10-modkit/ontology/proposals"
+	"github.com/xiant10/t10-modkit/ontology/undo"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -23,7 +25,7 @@ func serve(t *testing.T, method, path, token, body string) (int, map[string]any)
 	t.Helper()
 	s := &Server{Module: module.Module{ID: moduleID, Service: service, Label: "__Id__", Sections: sections(),
 		Access: module.Fake{Caller: admin, Actions: []string{readAction, moduleID + ":propose"}}, Ping: func(context.Context) error { return nil }, Tools: tools()}}
-	newOntology(s, newNotes(true))
+	newOntology(s, newNotes(true), &proposals.Memory{}, &undo.Memory{})
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -69,11 +71,12 @@ func TestOntology(t *testing.T) {
 	if code, _ := serve(t, "GET", "/v1/objects/note/n_welcome", "person:", ""); code != 404 {
 		t.Errorf("a member without %s reads a note: %d", useAction, code)
 	}
-	if code, body := serve(t, "POST", "/v1/actions/note.archive/apply", "person", `{"object":"__id__:note:n_welcome","revision":1}`); code != 403 {
+	if code, body := serve(t, "POST", "/v1/actions/note.move/apply", "person", `{"object":"__id__:note:n_welcome","revision":1,"params":{"to":"archive"}}`); code != 403 {
 		t.Errorf("archiving another author's note: %d %v", code, body)
 	}
-	if code, body := serve(t, "POST", "/v1/actions/note.edit/apply", "person", `{"object":"__id__:note:n_archived","revision":1,"params":{"title":"x"}}`); code != 409 || body["error"] != "wrong_state" {
-		t.Errorf("editing an archived note: %d %v", code, body)
+	code, body = serve(t, "POST", "/v1/actions/note.edit/apply", "person", `{"object":"__id__:note:n_archived","revision":1,"params":{"title":"x"}}`)
+	if needs, _ := body["needs"].(map[string]any); code != 409 || body["error"] != "wrong_state" || fmtJSON(needs["in"]) != `["open"]` {
+		t.Errorf("editing an archived note names what it needs: %d %v", code, body)
 	}
 	if code, body := serve(t, "POST", "/v1/actions/note.edit/apply", "person", `{"object":"__id__:note:n_welcome","revision":1,"params":{"title":"Hello"}}`); code != 200 {
 		t.Errorf("edit: %d %v", code, body)
@@ -116,7 +119,7 @@ func TestSearchPagesByCursor(t *testing.T) {
 // change is a reviewed diff.
 func TestOntologyIsPinned(t *testing.T) {
 	s := &Server{Module: module.Module{ID: moduleID, Service: service}}
-	newOntology(s, newNotes(false))
+	newOntology(s, newNotes(false), &proposals.Memory{}, &undo.Memory{})
 	got, err := json.MarshalIndent(s.Ontology.Core(), "", "  ")
 	if err != nil {
 		t.Fatal(err)
@@ -130,6 +133,50 @@ func TestOntologyIsPinned(t *testing.T) {
 	pinned, err := os.ReadFile("module/ontology.json")
 	if err != nil || string(pinned) != string(got) {
 		t.Errorf("module/ontology.json isn't the ontology in the code: write it again with make update-ontology (UPDATE_ONTOLOGY=1 go test) (%v)", err)
+	}
+}
+
+// A note's author archives it and reopens it, by the steps open from its state. An agent never
+// reopens one: the step is the person's.
+func TestNoteSteps(t *testing.T) {
+	s := &Server{Module: module.Module{ID: moduleID, Service: service, Label: "__Id__",
+		Access: module.Fake{Caller: module.Caller{TenantID: "ten_acme", UserID: "usr_alone", TenantAdmin: true, Permissions: []string{}},
+			Actions: []string{readAction, moduleID + ":propose"}}, Ping: func(context.Context) error { return nil }}}
+	newOntology(s, newNotes(true), &proposals.Memory{}, &undo.Memory{})
+	call := func(method, path, token, body string) (int, map[string]any) {
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+token)
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, req)
+		var out map[string]any
+		_ = json.Unmarshal(w.Body.Bytes(), &out)
+		return w.Code, out
+	}
+	open := func(id string) string {
+		_, body := call("GET", "/v1/objects/note/"+id, "person", "")
+		actions, _ := body["actions"].([]any)
+		for _, a := range actions {
+			if a := a.(map[string]any); a["action"] == "note.move" {
+				return fmtJSON(a["open"])
+			}
+		}
+		return ""
+	}
+	if got := open("n_mine"); got != `{"to":["archive"]}` {
+		t.Errorf("an open note's steps: %s", got)
+	}
+	if got := open("n_mine_archived"); got != `{"to":["reopen"]}` {
+		t.Errorf("an archived note's steps: %s", got)
+	}
+	if code, body := call("POST", "/v1/actions/note.move/apply", "person", `{"object":"__id__:note:n_mine","revision":1,"params":{"to":"reopen"}}`); code != 400 || body["error"] != "invalid_params" {
+		t.Errorf("reopening an open note: %d %v", code, body)
+	}
+	if code, body := call("POST", "/v1/actions/note.move/apply", "person", `{"object":"__id__:note:n_mine","revision":1,"params":{"to":"archive"}}`); code != 200 {
+		t.Errorf("archiving: %d %v", code, body)
+	}
+	propose := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"__id___propose","arguments":{"action":"note.move","object":"__id__:note:n_mine_archived","params":{"to":"reopen"}}}}`
+	if _, body := call("POST", "/mcp", "agent", propose); !strings.Contains(fmtJSON(body), "not_allowed_for_agents") {
+		t.Errorf("an agent drafts reopening a note: %v", body)
 	}
 }
 

@@ -699,7 +699,9 @@ class Alone(TestCase):
         self.p.write("site/config/settings.env", f"PROJECT_NAME=test{os.getpid()}\nFOUNDATION=\n")
         self.p.new_module("crm")
         code = self.p.dir / "modules/crm/src/ontology.go"
-        code.write_text(code.read_text().replace("if visible(c, *r) && (q.Filter", "if canUse(c) && (q.Filter"))
+        scoped = code.read_text()
+        self.assertIn("if visible(c, *r) {", scoped)
+        code.write_text(scoped.replace("if visible(c, *r) {", "if canUse(c) {"))
         self.addCleanup(self.p.run, *PY, "platform/scripts/alone.py", "crm", "down", check=False)
         self.p.run(*PY, "platform/scripts/alone.py", "crm", "up", QUIET="1")
         r = self.p.run(*PY, "platform/scripts/contract.py", "crm", check=False)
