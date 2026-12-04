@@ -126,6 +126,16 @@ export function checkDescriptor(d: unknown): string[] {
 		if (t.variant_by !== undefined && obj(props[String(t.variant_by)]).type !== "enum") {
 			err(`${name}.variant_by: ${t.variant_by} isn't one of its enum properties`);
 		}
+		const variants = (obj(props[String(t.variant_by)]).values as string[] | undefined) ?? [];
+		for (const [prop, list] of Object.entries(obj(t.transitions))) {
+			const seen = new Set<string>();
+			for (const raw of list as Json[]) {
+				checkTransition(name, prop, obj(raw), t, (obj(props[prop]).values as string[] | undefined) ?? [], variants, (_v, values) => values, err);
+				const key = `${obj(raw).variant ?? ""}\u0000${obj(raw).id}`;
+				if (seen.has(key)) err(`${name}.transitions.${prop}: ${obj(raw).id} is declared twice`);
+				seen.add(key);
+			}
+		}
 		for (const [link, rawLink] of Object.entries(obj(t.links))) {
 			const l = obj(rawLink);
 			if (!declared(String(l.to))) err(`${name}.links.${link}: ${l.to} isn't a declared type`);
@@ -142,6 +152,18 @@ export function checkDescriptor(d: unknown): string[] {
 			continue;
 		}
 		const props = obj(obj(types[String(a.on)]).properties);
+		if (a.when !== undefined) checkWhen(name, a, props, err);
+		const picks = Object.entries(obj(a.params)).filter(([, p]) => obj(p).transition !== undefined);
+		if (picks.length > 1) err(`${name}: has ${picks.length} parameters that pick a transition; an action has at most one`);
+		for (const [param, raw] of picks) {
+			const p = obj(raw);
+			const tp = obj(props[String(p.transition)]);
+			if (a.on === undefined) err(`${name}.${param}: picks a transition, but the action creates an object`);
+			else if (p.type !== "enum") err(`${name}.${param}: picks a transition, so it's an enum`);
+			else if (!(String(p.transition) in props) || tp.type !== "enum" || tp.sensitivity !== undefined) err(`${name}.${param}: ${p.transition} isn't one of ${a.on}'s core enum properties without a sensitivity`);
+			if (p.label === true) err(`${name}.${param}: picks a transition, so it isn't "label": true`);
+			if (p.values !== undefined) err(`${name}.${param}: picks a transition, so its values are the transitions' IDs, not declared ones`);
+		}
 		for (const [param, rawParam] of Object.entries(obj(a.params))) {
 			const p = obj(rawParam);
 			if (obj(props[param]).derived === true) err(`${name}: param ${param} would set the derived ${a.on}.${param}`);
@@ -157,6 +179,37 @@ export function checkDescriptor(d: unknown): string[] {
 	}
 	errors.push(...checkTenant(d));
 	return errors;
+}
+
+/** An action's when: on a core enum property of its type with no sensitivity, with one non-empty list of its core values. */
+function checkWhen(name: string, a: Obj, props: Obj, err: (msg: string) => void): void {
+	const w = obj(a.when);
+	if (a.on === undefined) return err(`${name}.when: an action that creates an object declares no when`);
+	const p = obj(props[String(w.property)]);
+	if (!(String(w.property) in props) || p.type !== "enum") return err(`${name}.when: ${w.property} isn't one of ${a.on}'s core enum properties`);
+	if (p.sensitivity !== undefined) err(`${name}.when: ${a.on}.${w.property} is sensitive`);
+	const inList = (w.in as string[] | undefined) ?? [];
+	const notIn = (w.not_in as string[] | undefined) ?? [];
+	if ((inList.length > 0) === (notIn.length > 0)) err(`${name}.when: gives exactly one of in and not_in, with at least one value`);
+	const values = (p.values as string[] | undefined) ?? [];
+	for (const v of [...inList, ...notIn]) if (!values.includes(v)) err(`${name}.when: ${v} isn't one of ${a.on}.${w.property}'s values`);
+}
+
+/** A transition: a core enum property with no sensitivity, a non-empty from and a to among its variant's values, agent never or nothing. */
+function checkTransition(typeName: string, prop: string, tr: Obj, t: Obj, values: string[], variants: string[], ofVariant: (variant: string, values: string[]) => string[], err: (msg: string) => void): void {
+	const where = `${typeName}.transitions.${prop}`;
+	const p = obj(obj(t.properties)[prop]);
+	if (p.type !== "enum") return err(`${where}: ${prop} isn't one of ${typeName}'s core enum properties`);
+	if (p.sensitivity !== undefined) return err(`${where}: ${typeName}.${prop} is sensitive`);
+	if (tr.variant !== undefined) {
+		if (t.variant_by === undefined) err(`${where}: ${tr.id} names a variant, but ${typeName} has no variant_by`);
+		else if (!variants.includes(String(tr.variant))) err(`${where}: ${tr.id}'s variant ${tr.variant} isn't one of ${typeName}.${t.variant_by}'s values`);
+		values = ofVariant(String(tr.variant), values);
+	}
+	const from = (tr.from as string[] | undefined) ?? [];
+	if (from.length === 0) err(`${where}: ${tr.id} has no from`);
+	for (const v of from) if (!values.includes(v)) err(`${where}: ${tr.id}'s from ${v} isn't one of its values`);
+	if (!values.includes(String(tr.to))) err(`${where}: ${tr.id}'s to ${tr.to} isn't one of its values`);
 }
 
 /** The tenant layer only adds: values to enums, and properties under new names. */
@@ -189,6 +242,44 @@ function checkTenant(d: Obj): string[] {
 			if (obj(rawProp).variant !== undefined && t.variant_by === undefined) err(`${name}.${prop}: names a variant, but ${name} has no variant_by`);
 		}
 		addValues(name, obj(layer.values), coreProps, obj(layer.properties));
+		const layerValues = obj(layer.values);
+		const enumValues = (prop: string, p: Obj) => [...((p.values as string[] | undefined) ?? []), ...((layerValues[prop] as string[] | undefined) ?? [])];
+		for (const [prop, rawEntries] of Object.entries(obj(layer.value_info))) {
+			const p = obj(coreProps[prop] ?? obj(layer.properties)[prop]);
+			if (p.type !== "enum") {
+				err(`${name}.value_info.${prop}: isn't one of its enum properties`);
+				continue;
+			}
+			const values = enumValues(prop, p);
+			const variants = t.variant_by === undefined ? [] : enumValues(String(t.variant_by), obj(coreProps[String(t.variant_by)]));
+			for (const rawEntry of rawEntries as Json[]) {
+				const e = obj(rawEntry);
+				if (!values.includes(String(e.value))) err(`${name}.value_info.${prop}: ${e.value} isn't one of its values`);
+				if (e.variant === undefined) continue;
+				if (t.variant_by === undefined) err(`${name}.value_info.${prop}: names a variant, but ${name} has no variant_by`);
+				else if (!variants.includes(String(e.variant))) err(`${name}.value_info.${prop}: variant ${e.variant} isn't one of ${name}.${t.variant_by}'s values`);
+			}
+		}
+		// A variant's values: those value_info names for it, and those it names for no variant.
+		const info = obj(layer.value_info);
+		const ofVariant = (prop: string) => (variant: string, values: string[]) => {
+			const entries = ((info[prop] as Json[] | undefined) ?? []).map(obj);
+			if (entries.length === 0) return values;
+			return values.filter((v) => {
+				const named = entries.filter((e) => e.value === v);
+				return named.length === 0 || named.some((e) => e.variant === undefined || e.variant === variant);
+			});
+		};
+		const variantValues = t.variant_by === undefined ? [] : enumValues(String(t.variant_by), obj(coreProps[String(t.variant_by)]));
+		for (const [prop, list] of Object.entries(obj(layer.transitions))) {
+			const seen = new Set<string>(((obj(t.transitions)[prop] as Json[] | undefined) ?? []).map((x) => `${obj(x).variant ?? ""}\u0000${obj(x).id}`));
+			for (const raw of list as Json[]) {
+				checkTransition(name, prop, obj(raw), t, enumValues(prop, obj(coreProps[prop])), variantValues, ofVariant(prop), err);
+				const key = `${obj(raw).variant ?? ""}\u0000${obj(raw).id}`;
+				if (seen.has(key)) err(`${name}.transitions.${prop}: ${obj(raw).id} is declared twice`);
+				seen.add(key);
+			}
+		}
 		for (const [link, rawLinkLayer] of Object.entries(obj(layer.links))) {
 			const linkLayer = obj(rawLinkLayer);
 			const coreLink = obj(obj(t.links)[link]);
@@ -211,6 +302,7 @@ function checkTenant(d: Obj): string[] {
 			const p = obj(params[param]);
 			if (!(param in params)) err(`${name}.${param}: adds values to a parameter that isn't declared`);
 			else if (p.type !== "enum") err(`${name}.${param}: adds values to a ${p.type}, not an enum`);
+			else if (p.transition !== undefined) err(`${name}.${param}: adds values to a parameter that picks a transition`);
 			else if (p.label !== true && a.agent !== "never") err(`${name}.${param}: adds values to a parameter that isn't "label": true, on a ${a.agent} action`);
 		}
 	}

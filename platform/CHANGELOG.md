@@ -4,6 +4,17 @@ What each release of the template changes, newest first, and what a project must
 
 Releases are git tags on the template; how to make one, and how a project takes it, is [`docs/template-updates.md`](docs/template-updates.md). A change that needs nothing from a project bumps the last number; one that asks a project to do something bumps the middle one and says what under **In a project**.
 
+## v0.15.0 (Dec 3, 2026)
+
+- **t10-modkit v0.8.0** (`T10_MODKIT` in `platform/foundation/versions.env`, which `make new-module` writes into a new module's `go.mod`). Since v0.6.1 the ontology library:
+  - **says what would fit when it refuses a call:** a parameter error names the `allowed` values or the format `expected`, a stale revision the current `revision`, and an unknown type, action or property the known ones. A generated tool's error keeps its first line, `code: message`, with these details after it inside `<module_record>`;
+  - **lets an action declare what it needs and offers:** `When` (a core enum property's values it needs, refused as `wrong_state` with `needs`) and `Open` (the values of a parameter open on this object now, listed on its action entry and enforced);
+  - **declares lifecycles as transitions:** a type's `Transitions` of an enum property, in code or a tenant layer, and a parameter with `Transition: "<property>"` that picks one. The library offers only those open from the object's state, checks after apply that the property ended at the transition's `to`, and keeps one marked `Agent: ontology.Never` away from agents;
+  - **serves a tenant layer that breaks a rule without the broken parts**, marked `partial`, instead of failing every call for that tenant, with `Options.Report` to log them and `CheckTenant` to refuse such configuration when it's saved.
+- **The ontology conformance suite** (`platform/tests/ontology/`, which `make contract` runs) is the workspace's current one. It checks all of the above, and now also that a `label` parameter's values leave the object's enum properties the same.
+
+**In a project:** in each module, `go get github.com/xiant10/t10-modkit@v0.8.0 && go mod tidy` in `modules/<id>/src/` (`make check` warns about each module behind). Then `make contract MODULE=<id>` for each. A parameter whose value decides where an enum property ends up, such as the stage a deal moves to, is no longer a `label`: declare the lifecycle as `Transitions` and the parameter as `Transition: "<property>"`, raise the module's ontology version and re-pin `ontology.json` ([`docs/module.md`](docs/module.md) and the workspace's `guides/use-the-ontology.md`). A module whose tenants save configuration that becomes its tenant layer calls `ontology.CheckTenant` when it's saved.
+
 ## v0.14.6 (Dec 3, 2026)
 
 - **Tenants can build agent teammates on Ti** (`platform/foundation/agent-routes.json`: `tenant_agents.teammates`). Without it, Workbench's New work group stopped at Teammates with "This tenant has no agent that can be a teammate", because no agent allowed them.
