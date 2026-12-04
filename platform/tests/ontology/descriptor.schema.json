@@ -66,6 +66,7 @@
         "sensitivity": { "enum": ["contact", "identity", "personal"] },
         "required": { "type": "boolean" },
         "label": { "type": "boolean" },
+        "transition": { "$ref": "#/$defs/propertyKey" },
         "description": { "$ref": "#/$defs/description" }
       },
       "allOf": [
@@ -98,7 +99,8 @@
         "properties": { "type": "object", "propertyNames": { "$ref": "#/$defs/propertyKey" }, "additionalProperties": { "$ref": "#/$defs/property" } },
         "links": { "type": "object", "propertyNames": { "$ref": "#/$defs/key" }, "additionalProperties": { "$ref": "#/$defs/link" } },
         "text_search": { "type": "array", "items": { "$ref": "#/$defs/propertyKey" } },
-        "variant_by": { "$ref": "#/$defs/propertyKey" }
+        "variant_by": { "$ref": "#/$defs/propertyKey" },
+        "transitions": { "$ref": "#/$defs/transitions" }
       }
     },
     "actionType": {
@@ -115,12 +117,56 @@
         "idempotent": { "type": "boolean" },
         "undo": { "type": "boolean" },
         "undo_window": { "type": "integer", "minimum": 1 },
-        "agent": { "enum": ["never", "propose", "undoable"] }
+        "agent": { "enum": ["never", "propose", "undoable"] },
+        "when": { "$ref": "#/$defs/when" }
       },
       "allOf": [
         { "if": { "properties": { "undo": { "const": true } } }, "then": { "required": ["undo_window"] }, "else": { "not": { "required": ["undo_window"] } } },
         { "if": { "properties": { "agent": { "const": "undoable" } } }, "then": { "properties": { "undo": { "const": true }, "idempotent": { "const": true } } } }
       ]
+    },
+    "when": {
+      "description": "The state an action needs of its object: one core enum property, and the values it needs (in) or can't have (not_in). descriptor.ts holds the rest.",
+      "type": "object",
+      "required": ["property"],
+      "additionalProperties": false,
+      "properties": {
+        "property": { "$ref": "#/$defs/propertyKey" },
+        "in": { "$ref": "#/$defs/values" },
+        "not_in": { "$ref": "#/$defs/values" }
+      }
+    },
+    "transition": {
+      "description": "One declared change of an enum property: from any of from to to, on objects of variant (every variant when absent). agent never closes it to agents. descriptor.ts holds the rest.",
+      "type": "object",
+      "required": ["id", "from", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "label": { "$ref": "#/$defs/label" },
+        "label_zh": { "$ref": "#/$defs/label" },
+        "from": { "$ref": "#/$defs/values" },
+        "to": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "variant": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "agent": { "const": "never" }
+      }
+    },
+    "transitions": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/propertyKey" },
+      "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/transition" } }
+    },
+    "valueInfo": {
+      "description": "One enum value in one variant (none for every variant), with its labels there.",
+      "type": "object",
+      "required": ["value"],
+      "additionalProperties": false,
+      "properties": {
+        "value": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "variant": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "label": { "$ref": "#/$defs/label" },
+        "label_zh": { "$ref": "#/$defs/label" }
+      }
     },
     "tenantValues": { "type": "object", "propertyNames": { "$ref": "#/$defs/propertyKey" }, "additionalProperties": { "$ref": "#/$defs/values" } },
     "tenantProperties": { "type": "object", "propertyNames": { "$ref": "#/$defs/propertyKey" }, "additionalProperties": { "$ref": "#/$defs/property" } },
@@ -130,6 +176,7 @@
       "additionalProperties": false,
       "properties": {
         "revision": { "type": "integer", "minimum": 0 },
+        "partial": { "description": "Parts of the tenant's configuration broke a rule and were left out.", "type": "boolean" },
         "object_types": {
           "type": "object",
           "propertyNames": { "$ref": "#/$defs/key" },
@@ -138,6 +185,12 @@
             "additionalProperties": false,
             "properties": {
               "values": { "$ref": "#/$defs/tenantValues" },
+              "value_info": {
+                "type": "object",
+                "propertyNames": { "$ref": "#/$defs/propertyKey" },
+                "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/valueInfo" } }
+              },
+              "transitions": { "$ref": "#/$defs/transitions" },
               "properties": { "$ref": "#/$defs/tenantProperties" },
               "links": {
                 "type": "object",
